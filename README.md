@@ -10,7 +10,9 @@ KaporaLink helps freelancers and small agencies collect both milestone payments 
 
 Built for the [Build Your Bridge Hackathon](https://demo.stellarpassport.xyz/hackathons/build-your-bridge-hackathon) · **Stellar Payments with Fystack & Gaian** track
 
-[Demo video](#watch-the-demo) · [Verified transactions](#verified-testnet-payments) · [Run locally](#run-locally) · [Türkçe hızlı başlangıç](#türkçe-hızlı-başlangıç)
+**[Download the demo video (2:31, MP4)](https://raw.githubusercontent.com/Sametergucc/kaporalink/ebec09b/docs/kaporalink-demo.mp4)** · English narration and captions
+
+[Video timeline](#watch-the-demo) · [Verified transactions](#verified-testnet-payments) · [Run locally](#run-locally) · [Türkçe hızlı başlangıç](#türkçe-hızlı-başlangıç)
 
 ---
 

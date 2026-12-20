@@ -4,6 +4,8 @@
 
 **Summary:** KaporaLink helps freelancers and small agencies collect a project deposit and its final balance from a single link. Clients see which installment is due and can open a Stellar receipt after each payment.
 
+[Pitch deck (PDF)](kaporalink-pitch.pdf) · [Demo walkthrough (MP4)](https://raw.githubusercontent.com/Sametergucc/kaporalink/codex/kaporalink/docs/kaporalink-demo.mp4)
+
 ## One-minute demo
 
 1. Create a collection for a project, set the total and deposit, and open the generated client link.
@@ -13,12 +15,12 @@
 
 ## What was verified
 
-The standalone preview completed a 1 XLM invoice on Stellar Testnet in two transactions. These transactions used the local preview wallet.
+The standalone preview video follows a 100 XLM invoice on Stellar Testnet. These transactions used the local preview wallet.
 
 | Milestone | Amount | Evidence |
 | --- | ---: | --- |
-| Deposit | 0.30 XLM | [Stellar Testnet transaction](https://stellar.expert/explorer/testnet/tx/8c251df2447459240cea87df24c7f21d056b37733e6a4270e449c8e32f04c0a5) |
-| Final balance | 0.70 XLM | [Stellar Testnet transaction](https://stellar.expert/explorer/testnet/tx/9dbb881e7a439fc3e0d3d883c19246fb4fcd30dee7e91090ceab0c20728ccc63) |
+| Deposit | 30 XLM | [Stellar Testnet transaction](https://stellar.expert/explorer/testnet/tx/027ade4c515d64d03de2a680f75cb1cabd48b80733912446daf2bc7962daa03b) |
+| Final balance | 70 XLM | [Stellar Testnet transaction](https://stellar.expert/explorer/testnet/tx/96791f78a4dd4f50d3903d34985c6174677d19f8293d1e8339bc11666259166c) |
 
 ## Implementation
 

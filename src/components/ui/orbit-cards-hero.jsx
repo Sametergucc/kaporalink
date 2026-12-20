@@ -51,7 +51,7 @@ export function OrbitCardsHero({ brand, demoHref }) {
           <p className="landing-description">Collect a deposit before you start and the final balance when you deliver. Send your client one link and track both payments in the same place.</p>
           <div className="landing-actions">
             <a className="button primary" href="/panel">Connect your wallet <ArrowRight size={18}/></a>
-            {demoHref ? <a className="button landing-outline" href={demoHref}>View live demo <ArrowUpRight size={17}/></a>
+            {demoHref ? <a className="button landing-outline" href={demoHref}>Try live demo <ArrowUpRight size={17}/></a>
               : <a className="button landing-outline" href="#how-it-works">See how it works <ArrowDown size={17}/></a>}
           </div>
         </div>

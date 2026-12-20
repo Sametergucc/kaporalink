@@ -19,6 +19,8 @@ const demoPath = '/panel/demo';
 const sandboxPath = '/panel/sandbox';
 const configuredDemoId = import.meta.env.VITE_PUBLIC_DEMO_INVOICE_ID;
 const publicDemoId = /^[a-f0-9]{24}$/.test(configuredDemoId || '') ? configuredDemoId : '';
+const interactiveDemo = import.meta.env.VITE_PUBLIC_SANDBOX_DEMO === 'true';
+const hasPublicDemo = interactiveDemo || Boolean(publicDemoId);
 
 async function api(path, method = 'GET', body) {
   const headers = { Accept: 'application/json' };
@@ -59,27 +61,31 @@ function Dialog({ title, onClose, children }) {
   </dialog>;
 }
 
-function NewInvoice({ config, personal, onClose, onCreate }) {
+function NewInvoice({ config, personal, guest, endpoint, onClose, onCreate }) {
   const [mode, setMode] = useState(config.configured ? 'sandbox' : 'demo');
   const [walletAsset, setWalletAsset] = useState('XLM');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const asset = personal ? walletAsset : mode === 'demo' ? 'XLM' : config.fystackAsset;
+  const asset = guest ? 'XLM' : personal ? walletAsset : mode === 'demo' ? 'XLM' : config.fystackAsset;
   async function submit(event) {
     event.preventDefault();
     setBusy(true); setError('');
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    try { onCreate(await api(personal ? '/wallet/invoices' : '/invoices', 'POST', personal ? { ...fields, asset } : { ...fields, mode })); }
+    try {
+      const body = guest ? fields : personal ? { ...fields, asset } : { ...fields, mode };
+      onCreate(await api(endpoint, 'POST', body));
+    }
     catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
   return <Dialog title="Create a payment link" onClose={onClose}><form onSubmit={submit} className="form">
-    <label>Project name<input name="project" placeholder="Website design" required minLength={2} maxLength={100} /></label>
-    <label>Client name<input name="client" placeholder="Studio Norte" required minLength={2} maxLength={80}/></label>
-    {personal
+    <label>Project name<input name="project" placeholder="Website design" defaultValue={guest ? 'Website design' : undefined} required minLength={2} maxLength={100} /></label>
+    <label>Client name<input name="client" placeholder="Studio Norte" defaultValue={guest ? 'Studio Norte' : undefined} required minLength={2} maxLength={80}/></label>
+    {!guest && (personal
       ? <label>Test asset<select value={walletAsset} onChange={event => setWalletAsset(event.target.value)}><option>XLM</option><option>USDC</option></select></label>
-      : <label>Payment destination<select value={mode} onChange={event => setMode(event.target.value)}><option value="demo">Stellar Testnet · sample wallet</option><option value="sandbox" disabled={!config.configured}>Fystack Sandbox{config.configured ? '' : ' · setup required'}</option></select></label>}
-    <div className="fields"><label>Total ({asset})<input name="total" defaultValue="100" inputMode="decimal" required /></label><label>Deposit ({asset})<input name="deposit" defaultValue="30" inputMode="decimal" required /></label></div>
+      : <label>Payment destination<select value={mode} onChange={event => setMode(event.target.value)}><option value="demo">Stellar Testnet · sample wallet</option><option value="sandbox" disabled={!config.configured}>Fystack Sandbox{config.configured ? '' : ' · setup required'}</option></select></label>)}
+    <div className="fields"><label>Total ({asset})<input name="total" defaultValue={guest ? '1.00' : '100'} inputMode="decimal" required /></label><label>Deposit ({asset})<input name="deposit" defaultValue={guest ? '0.30' : '30'} inputMode="decimal" required /></label></div>
+    {guest && <p>The demo sends up to 1 XLM per link to Fystack Sandbox on Stellar Testnet.</p>}
     {error && <p className="warning" role="alert">{error}</p>}
     <button className="button primary full" disabled={busy}>{busy ? 'Creating…' : 'Create payment link'} <ArrowRight size={17}/></button>
   </form></Dialog>;
@@ -97,7 +103,7 @@ function PanelGate({ error, onSubmit }) {
         {error && <p className="warning" role="alert">{error}</p>}
         <button className="button primary">Open panel <ArrowRight size={17}/></button>
       </form>
-      {publicDemoId && <a className="button secondary full" href={demoPath}>View live demo <ArrowUpRight size={16}/></a>}
+      {hasPublicDemo && <a className="button secondary full" href={demoPath}>Try live demo <ArrowUpRight size={16}/></a>}
     </section>
     <a className="back" href="/"><ArrowLeft size={16}/> Back to home</a>
   </div>;
@@ -115,7 +121,7 @@ function WalletGate({ onConnect, error, busy }) {
       </button>
       {error && <p className="warning" role="alert">{error}</p>}
       <p className="wallet-instruction">Use the <a className="text-button" href="https://varialwallet.com/" target="_blank" rel="noreferrer">Varial Wallet</a> extension in your desktop browser.</p>
-      <a className="button secondary full" href={demoPath}>{publicDemoId ? 'View live demo' : 'Sandbox demo panel'} <ArrowUpRight size={16}/></a>
+      <a className="button secondary full" href={demoPath}>{hasPublicDemo ? 'Try live demo' : 'Sandbox demo panel'} <ArrowUpRight size={16}/></a>
     </section>
     <a className="back" href="/"><ArrowLeft size={16}/> Back to home</a>
   </div>;
@@ -160,8 +166,9 @@ function WalletPanel({ notify }) {
   }}/>;
 }
 
-function Dashboard({ notify, address, onLogout, onExpired }) {
+function Dashboard({ notify, address, onLogout, onExpired, guest = false }) {
   const personal = Boolean(address);
+  const endpoint = guest ? '/demo/invoices' : personal ? '/wallet/invoices' : '/invoices';
   const [invoices, setInvoices] = useState(null);
   const [config, setConfig] = useState({ configured: false, fystackAsset: 'USDC' });
   const [error, setError] = useState('');
@@ -173,19 +180,19 @@ function Dashboard({ notify, address, onLogout, onExpired }) {
   const [checking, setChecking] = useState(false);
   const [connection, setConnection] = useState(null);
   useEffect(() => {
-    if (!personal) api('/config').then(setConfig).catch(err => setError(err.message));
+    if (!personal && !guest) api('/config').then(setConfig).catch(err => setError(err.message));
     load();
   }, []);
   async function load() {
-    const submittedKey = !personal && sessionStorage.getItem(tokenKey);
-    try { setInvoices(await api(personal ? '/wallet/invoices' : '/invoices')); setLocked(false); setError(''); }
+    const submittedKey = !personal && !guest && sessionStorage.getItem(tokenKey);
+    try { setInvoices(await api(endpoint)); setLocked(false); setError(''); }
     catch (err) {
       if (personal && err.status === 401) return onExpired();
       if (err.status === 401) {
         sessionStorage.removeItem(tokenKey);
         setInvoices(null);
       }
-      setLocked(err.status === 401);
+      setLocked(!guest && err.status === 401);
       setError(err.status === 401 ? (submittedKey ? 'The access key is invalid.' : '') : err.message);
     }
   }
@@ -210,9 +217,9 @@ function Dashboard({ notify, address, onLogout, onExpired }) {
     <aside className="sidebar"><a href="/" className="identity" aria-label="KaporaLink home"><Brand/></a>
       <nav aria-label="Workspace"><p>Workspace</p>
         <button onClick={() => setMode('ledger')} className={mode === 'ledger' ? 'selected' : ''} aria-pressed={mode === 'ledger'}><LayoutGrid size={17}/> Payments</button>
-        <button onClick={() => setMode('settings')} className={mode === 'settings' ? 'selected' : ''} aria-pressed={mode === 'settings'}><Settings2 size={17}/> Connection</button>
+        {!guest && <button onClick={() => setMode('settings')} className={mode === 'settings' ? 'selected' : ''} aria-pressed={mode === 'settings'}><Settings2 size={17}/> Connection</button>}
       </nav>
-      <div className="sidebar-footer"><span className="small-square">{personal ? <Wallet size={18}/> : <CircleHelp size={18}/>}</span><div><strong>{personal ? 'Wallet connected' : config.configured ? 'Fystack Sandbox' : 'Preview'}</strong><span>{personal ? `${address.slice(0, 7)}…${address.slice(-6)}` : 'Uses test assets'}</span></div></div>
+      <div className="sidebar-footer"><span className="small-square">{personal ? <Wallet size={18}/> : <CircleHelp size={18}/>}</span><div><strong>{personal ? 'Wallet connected' : guest || config.configured ? 'Fystack Sandbox' : 'Preview'}</strong><span>{personal ? `${address.slice(0, 7)}…${address.slice(-6)}` : 'Uses test assets'}</span></div></div>
     </aside>
     <div className="workspace"><header className="topbar"><span className="crumb"><span>{personal ? 'Wallet dashboard' : 'Sandbox demo panel'}</span> / <strong>{mode === 'ledger' ? 'Payments' : 'Connection'}</strong></span><div className="topbar-actions"><Network/>{(personal || config.protected) && <button className="icon-button" aria-label="Sign out" onClick={personal ? onLogout : () => { sessionStorage.removeItem(tokenKey); location.assign('/'); }}><LogOut size={18}/></button>}</div></header>
     <main className="container">
@@ -222,7 +229,7 @@ function Dashboard({ notify, address, onLogout, onExpired }) {
         {connection?.error && <p className="warning" role="alert">{connection.error}</p>}
         {connection?.address && <p className="success"><Check size={17}/> Stellar Testnet · {connection.asset}<code>{connection.address}</code></p>}
       </section>}</> : <>
-      <div className="page-heading"><div><h1>Payments</h1><p>Track the deposit and final payment from one link.</p></div><button disabled={!invoices} className="button primary" onClick={() => setModal(true)}><Plus size={19}/> New payment link</button></div>
+      <div className="page-heading"><div><h1>{guest ? 'Live payments demo' : 'Payments'}</h1><p>{guest ? 'Create a link, then use the sample wallet to pay the deposit and final balance.' : 'Track the deposit and final payment from one link.'}</p></div><button disabled={!invoices} className="button primary" onClick={() => setModal(true)}><Plus size={19}/> New payment link</button></div>
         {error && <p className="warning" role="alert">{error} <button className="text-button" onClick={load}>Try again</button></p>}
         <section className="feature">
           <div className="feature-main"><span className="feature-kicker"><ArrowDownLeft size={16}/> {featured ? 'Featured payment link' : 'First payment link'}</span><h2>{featured?.project || 'Create a payment link'}</h2><p>{featured ? `${featured.client} · ${shortCode(featured.id)}` : 'Send your client one link for both payments.'}</p>
@@ -237,7 +244,7 @@ function Dashboard({ notify, address, onLogout, onExpired }) {
         </section>
     </>}
     </main></div>
-    {modal && <NewInvoice config={config} personal={personal} onClose={() => setModal(false)} onCreate={invoice => { setInvoices([invoice, ...rows]); setModal(false); notify('Payment link created'); location.href = `/pay/${invoice.id}`; }}/>}
+    {modal && <NewInvoice config={config} personal={personal} guest={guest} endpoint={endpoint} onClose={() => setModal(false)} onCreate={invoice => { setInvoices([invoice, ...rows]); setModal(false); notify('Payment link created'); location.href = `/pay/${invoice.id}`; }}/>}
   </div>;
 }
 
@@ -255,7 +262,12 @@ function Payment({ id, notify, publicDemo }) {
     return () => { active = false; clearInterval(t); };
   }, [id, invoice?.status, invoice?.mode, busy]);
   const stage = invoice?.stages.find(item => item.due);
-  const backHref = publicDemo ? '/' : invoice && invoice.mode !== 'wallet' ? sandboxPath : '/panel';
+  const guestInvoice = invoice?.mode === 'sandbox-demo';
+  const fystackInvoice = guestInvoice || invoice?.mode === 'sandbox';
+  const useSampleWallet = invoice?.sampleWallet || invoice?.mode === 'demo';
+  const backHref = guestInvoice ? demoPath : publicDemo ? '/' : invoice && invoice.mode !== 'wallet' ? sandboxPath : '/panel';
+  const payLabel = guestInvoice && useSampleWallet ? `Pay ${stage?.id === 'deposit' ? 'deposit' : 'balance'} with test wallet`
+    : useSampleWallet ? 'Pay with sample wallet' : 'Pay with Varial (Freighter)';
   async function copy(value) {
     try { await navigator.clipboard.writeText(value); notify('Copied to clipboard'); }
     catch { setError('Clipboard access failed. Select the text to copy it.'); }
@@ -284,13 +296,13 @@ function Payment({ id, notify, publicDemo }) {
     finally { setBusy(''); }
   }
   return <div className="pay-page"><header className="pay-header"><a href="/" aria-label="KaporaLink home"><Brand/></a><Network/></header>
-  <main className="pay-wrap"><a className="back" href={backHref}><ArrowLeft size={16}/> {publicDemo ? 'Back to home' : 'Dashboard'}</a>
+  <main className="pay-wrap"><a className="back" href={backHref}><ArrowLeft size={16}/> {guestInvoice ? 'Back to demo dashboard' : publicDemo ? 'Back to home' : 'Dashboard'}</a>
   {invoice ? <div className="pay-grid"><section className="pay-summary feature"><span className="feature-kicker"><FileText size={17}/> {shortCode(invoice.id)}</span><h1>{invoice.project}</h1><p>{invoice.client}</p><div className="pay-total"><span>Total</span><strong><Money value={invoice.total} asset={invoice.asset}/></strong></div><Rail invoice={invoice} hero/></section>
   <div className="pay-right"><section className="panel pay-card"><div className="pay-card-top"><span className="small-square"><Wallet size={21}/></span><Status invoice={invoice}/></div>
-    <h2>{stage?.id === 'deposit' ? 'Project deposit' : stage ? 'Final balance' : 'Paid in full'}</h2><p>{stage ? (invoice.mode === 'sandbox' ? 'This payment goes to a Fystack Sandbox wallet on Stellar Testnet.' : 'Send this payment on Stellar Testnet.') : invoice.mode === 'sandbox' ? 'Both payments reached the Fystack Sandbox wallet on Stellar Testnet.' : 'Both payments were confirmed on Stellar Testnet.'}</p>
+    <h2>{stage?.id === 'deposit' ? 'Project deposit' : stage ? 'Final balance' : 'Paid in full'}</h2><p>{stage ? (fystackInvoice ? 'This payment goes to a Fystack Sandbox wallet on Stellar Testnet.' : 'Send this payment on Stellar Testnet.') : fystackInvoice ? 'Both payments reached the Fystack Sandbox wallet on Stellar Testnet.' : 'Both payments were confirmed on Stellar Testnet.'}</p>
     {stage && <><div className="due numeric"><Money value={stage.due} asset={invoice.asset}/></div>
-      <button className="button primary full" disabled={Boolean(busy)} onClick={() => action(invoice.mode === 'demo' ? 'demo' : 'wallet')}>{busy === 'demo' || busy === 'wallet' ? 'Waiting for Stellar confirmation…' : invoice.mode === 'demo' ? 'Pay with sample wallet' : 'Pay with Varial (Freighter)'} <ArrowRight size={17}/></button>
-      {invoice.mode === 'demo' && <p className="hint">The sample wallet sends XLM on Stellar Testnet.</p>}
+      <button className="button primary full" disabled={Boolean(busy)} onClick={() => action(useSampleWallet ? 'demo' : 'wallet')}>{busy === 'demo' || busy === 'wallet' ? 'Waiting for Stellar confirmation…' : payLabel} <ArrowRight size={17}/></button>
+      {useSampleWallet && <p className="hint">The sample wallet sends XLM on Stellar Testnet.</p>}
       <button className="button secondary full" onClick={() => setManual(!manual)} aria-expanded={manual}>Payment details <ChevronDown size={16}/></button>
       {manual && <div className="manual"><div><span>Recipient address</span><code>{invoice.receiver}</code><button className="icon-button" onClick={() => copy(invoice.receiver)} aria-label="Copy recipient address"><Copy size={16}/></button></div><div><span>Memo (payment reference)</span><code>{stage.memo}</code><button className="icon-button" onClick={() => copy(stage.memo)} aria-label="Copy memo"><Copy size={16}/></button></div>
       <form onSubmit={event => { event.preventDefault(); action('hash'); }}><label>Stellar transaction ID<input placeholder="Transaction hash" value={txHash} onChange={e => setTxHash(e.target.value)} pattern="[a-fA-F0-9]{64}" required/></label><button className="button secondary" disabled={Boolean(busy)}>Verify</button></form></div>}
@@ -307,14 +319,15 @@ function App() {
   const timer = useRef();
   function notify(message) { clearTimeout(timer.current); setToast(message); timer.current = setTimeout(() => setToast(''), 3200); }
   const demo = /^\/panel\/demo\/?$/.test(location.pathname);
-  const id = demo ? publicDemoId : /^\/pay\/([^/]+)\/?$/.exec(location.pathname)?.[1];
+  const guest = demo && interactiveDemo;
+  const id = demo && !guest ? publicDemoId : /^\/pay\/([^/]+)\/?$/.exec(location.pathname)?.[1];
   const publicDemo = Boolean(publicDemoId) && id === publicDemoId;
   const panel = /^\/panel\/?$/.test(location.pathname);
-  const sandbox = /^\/panel\/sandbox\/?$/.test(location.pathname) || (demo && !publicDemoId);
+  const sandbox = /^\/panel\/sandbox\/?$/.test(location.pathname) || (demo && !hasPublicDemo);
   useEffect(() => {
-    document.title = publicDemo ? 'Live demo · KaporaLink' : id ? 'Payment link · KaporaLink' : panel || sandbox ? 'Payments · KaporaLink' : 'KaporaLink · Deposits and final payments in one link';
-  }, [id, publicDemo, panel, sandbox]);
-  return <>{id ? <Payment id={id} publicDemo={publicDemo} notify={notify}/> : sandbox ? <Dashboard notify={notify}/> : panel ? <WalletPanel notify={notify}/> : <OrbitCardsHero brand={<Brand/>} demoHref={publicDemoId ? demoPath : undefined}/>}<div className="toast-region" role="status">{toast && <div className="toast"><Check size={18}/>{toast}</div>}</div></>;
+    document.title = publicDemo || guest ? 'Live demo · KaporaLink' : id ? 'Payment link · KaporaLink' : panel || sandbox ? 'Payments · KaporaLink' : 'KaporaLink · Deposits and final payments in one link';
+  }, [id, publicDemo, guest, panel, sandbox]);
+  return <>{id ? <Payment id={id} publicDemo={publicDemo} notify={notify}/> : sandbox || guest ? <Dashboard guest={guest} notify={notify}/> : panel ? <WalletPanel notify={notify}/> : <OrbitCardsHero brand={<Brand/>} demoHref={hasPublicDemo ? demoPath : undefined}/>}<div className="toast-region" role="status">{toast && <div className="toast"><Check size={18}/>{toast}</div>}</div></>;
 }
 
 createRoot(document.getElementById('root')).render(<App/>);

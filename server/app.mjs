@@ -5,6 +5,7 @@ import { Networks } from '@stellar/stellar-sdk';
 import { amountUnits, createInvoice, db, getInvoice, getOrCreateState, getState, setState, viewInvoice } from './store.mjs';
 import { demoReceiver, fundTestnetAccount, isAddress, makePayment, once, payDemo, readHorizon, reconcileHash, syncInvoice, usdcIssuer } from './stellar.mjs';
 import { registerWalletAuth, walletAddress } from './wallet-auth.mjs';
+import { getDemoOwner, readDemoOwner, reserveDemoSlot } from './demo-session.mjs';
 
 const app = express();
 const adminToken = process.env.ADMIN_TOKEN;
@@ -14,11 +15,22 @@ if (hosted) app.set('trust proxy', 1);
 const fystackKeys = ['FYSTACK_API_KEY', 'FYSTACK_API_SECRET', 'FYSTACK_WALLET_ID', 'FYSTACK_STELLAR_ASSET_ID'];
 const configured = fystackKeys.every(key => process.env[key]);
 const fystackAsset = process.env.FYSTACK_ASSET || 'USDC';
+const publicSandbox = process.env.VITE_PUBLIC_SANDBOX_DEMO === 'true' && configured && fystackAsset === 'XLM';
+const maxGuestTotal = amountUnits(1);
 const verifyKey = process.env.FYSTACK_WEBHOOK_PUBLIC_KEY;
 const hashPattern = /^[a-f0-9]{64}$/i;
 const stages = new Set(['deposit', 'balance']);
 
 function errorWith(status, message) { return Object.assign(new Error(message), { status }); }
+function canUseSampleWallet(req, invoice) {
+  return invoice.mode === 'demo' || (publicSandbox && invoice.mode === 'sandbox-demo' && invoice.asset === 'XLM'
+    && invoice.total <= maxGuestTotal && invoice.owner !== null && invoice.owner === readDemoOwner(req));
+}
+
+function showPayment(req, invoice, payment) {
+  return canUseSampleWallet(req, invoice) ? { ...payment, sampleWallet: true } : payment;
+}
+
 async function invoiceById(req) {
   const invoice = await getInvoice(req.params.id);
   if (!invoice) throw errorWith(404, 'Payment link not found.');
@@ -92,6 +104,28 @@ app.use('/api', express.json({ limit: '24kb' }), (_req, res, next) => {
 app.get('/api/config', (_req, res) => res.json({ configured, fystackAsset, protected: Boolean(adminToken) }));
 registerWalletAuth(app);
 
+function requirePublicDemo(_req, _res, next) {
+  if (!publicSandbox) return next(errorWith(503, 'The public Sandbox demo is unavailable.'));
+  next();
+}
+
+app.get('/api/demo/invoices', requirePublicDemo, async (req, res) => {
+  const owner = readDemoOwner(req);
+  if (!owner) return res.json([]);
+  const invoices = await db.all("SELECT * FROM invoices WHERE mode = 'sandbox-demo' AND owner = ? ORDER BY created DESC", owner);
+  res.json(await Promise.all(invoices.map(viewInvoice)));
+});
+
+app.post('/api/demo/invoices', requirePublicDemo, async (req, res) => {
+  const fields = readInvoiceFields(req.body);
+  if (fields.total > maxGuestTotal) throw errorWith(400, 'The public demo supports a total of up to 1 XLM.');
+  const owner = getDemoOwner(req, res);
+  if (!await reserveDemoSlot(owner)) throw errorWith(429, 'The daily demo limit has been reached. Try again tomorrow.');
+  const receiver = await once('fystack-address', fystackAddress);
+  const invoice = await createInvoice({ ...fields, asset: 'XLM', mode: 'sandbox-demo', receiver, owner });
+  res.status(201).json({ ...await viewInvoice(invoice), sampleWallet: true });
+});
+
 app.get('/api/wallet/invoices', requireWallet, async (req, res) => {
   const invoices = await db.all('SELECT * FROM invoices WHERE owner = ? ORDER BY created DESC', req.walletAddress);
   res.json(await Promise.all(invoices.map(viewInvoice)));
@@ -149,16 +183,19 @@ app.post('/api/invoices/:id/sandbox-demo', authorize, async (req, res) => {
   finally { activeDemoRequests--; }
 });
 
-app.get('/api/pay/:id', async (req, res) => res.json(await viewInvoice(await invoiceById(req))));
+app.get('/api/pay/:id', async (req, res) => {
+  const invoice = await invoiceById(req);
+  res.json(showPayment(req, invoice, await viewInvoice(invoice)));
+});
 app.post('/api/pay/:id/sync', async (req, res) => {
   const invoice = await invoiceById(req);
   const hash = req.body?.hash;
   if (hash !== undefined) {
     if (typeof hash !== 'string' || !hashPattern.test(hash)) throw errorWith(400, 'Enter a valid Stellar transaction ID.');
     await reconcileHash(invoice, hash);
-    return res.json(await viewInvoice(invoice));
+    return res.json(showPayment(req, invoice, await viewInvoice(invoice)));
   }
-  res.json(await syncInvoice(invoice));
+  res.json(showPayment(req, invoice, await syncInvoice(invoice)));
 });
 
 app.post('/api/pay/:id/prepare', async (req, res) => {
@@ -175,10 +212,10 @@ let activeDemoRequests = 0;
 app.post('/api/pay/:id/demo', async (req, res) => {
   const invoice = await invoiceById(req);
   const stage = req.body?.stage;
-  if (invoice.mode !== 'demo' || !stages.has(stage)) throw errorWith(400, 'The sample wallet is unavailable for this link.');
+  if (!canUseSampleWallet(req, invoice) || !stages.has(stage)) throw errorWith(400, 'The sample wallet is unavailable for this link.');
   if (activeDemoRequests >= 3) throw errorWith(429, 'The sample wallet is busy. Try again in a moment.');
   activeDemoRequests++;
-  try { res.json(await payDemo(invoice, stage)); }
+  try { res.json(showPayment(req, invoice, await payDemo(invoice, stage))); }
   finally { activeDemoRequests--; }
 });
 
@@ -195,7 +232,7 @@ app.post('/api/fystack/webhook', async (req, res) => {
   const transaction = await readHorizon(`/transactions/${payload.tx_hash}`);
   const id = /^KL([a-f0-9]{24})[KB]$/.exec(transaction.memo || '')?.[1];
   const invoice = id && await getInvoice(id);
-  if (invoice?.mode === 'sandbox' && invoice.receiver === payload.to_address) await reconcileHash(invoice, payload.tx_hash);
+  if (invoice && ['sandbox', 'sandbox-demo'].includes(invoice.mode) && invoice.receiver === payload.to_address) await reconcileHash(invoice, payload.tx_hash);
   res.sendStatus(204);
 });
 

@@ -49,7 +49,8 @@ flowchart LR
 | Resource | Link |
 | --- | --- |
 | **Live application** | [kaporalink.vercel.app](https://kaporalink.vercel.app) |
-| Completed live payment example | [Open the Fystack Sandbox invoice and both receipts](https://kaporalink.vercel.app/panel/demo) |
+| Interactive live demo | [Create a link and make both Testnet payments](https://kaporalink.vercel.app/panel/demo) |
+| Completed live payment example | [Open the Fystack Sandbox invoice and both receipts](https://kaporalink.vercel.app/pay/9118eaa1ad2610cde2c40a35) |
 | **2:31 product walkthrough** | [Download the MP4 with English narration and captions](https://raw.githubusercontent.com/Sametergucc/kaporalink/ebec09b/docs/kaporalink-demo.mp4) |
 | English subtitle file | [SRT captions](docs/kaporalink-demo.en.srt) |
 | Project presentation | [Pitch deck (PDF)](docs/kaporalink-pitch.pdf) |
@@ -143,7 +144,7 @@ If interrupted, resume with `npm run demo:sandbox -- <invoice-id>`. For a manual
 <details>
 <summary>HTTPS and optional webhook configuration</summary>
 
-The Vercel deployment uses a Neon database through `DATABASE_URL`. Set `ADMIN_TOKEN` and the Fystack Sandbox settings as server-side Vercel environment variables. Hosted wallet cookies require HTTPS automatically. Set `VITE_PUBLIC_DEMO_INVOICE_ID` to a completed, shareable Testnet invoice ID before building to show its receipts at `/panel/demo`. Operators sign in with their access key at `/panel/sandbox`.
+The Vercel deployment uses a Neon database through `DATABASE_URL`. Set `ADMIN_TOKEN` and the Fystack Sandbox settings as server-side Vercel environment variables. Hosted wallet cookies require HTTPS automatically. Set `VITE_PUBLIC_SANDBOX_DEMO=true` and configure Fystack Sandbox XLM to enable the interactive demo at `/panel/demo`. Each browser has its own demo dashboard and can send up to 1 Testnet XLM per link using the built-in sample wallet. Operators sign in with their access key at `/panel/sandbox`.
 
 For network access behind an HTTPS reverse proxy, set `HOST=0.0.0.0`, `COOKIE_SECURE=true` and a random `ADMIN_TOKEN` of at least 24 characters. The token protects access to the Sandbox operator panel.
 

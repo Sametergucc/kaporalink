@@ -15,6 +15,10 @@ const words = { deposit: 'Deposit due', balance: 'Balance due', paid: 'Paid' };
 const stageTitle = { deposit: 'Deposit', balance: 'Final balance' };
 const shortCode = id => `KL-${id.slice(0, 6).toUpperCase()}`;
 const tokenKey = 'kaporalink-admin';
+const demoPath = '/panel/demo';
+const sandboxPath = '/panel/sandbox';
+const configuredDemoId = import.meta.env.VITE_PUBLIC_DEMO_INVOICE_ID;
+const publicDemoId = /^[a-f0-9]{24}$/.test(configuredDemoId || '') ? configuredDemoId : '';
 
 async function api(path, method = 'GET', body) {
   const headers = { Accept: 'application/json' };
@@ -86,13 +90,14 @@ function PanelGate({ error, onSubmit }) {
     <a href="/" aria-label="KaporaLink home"><Brand/></a>
     <section className="panel gate-card">
       <span className="small-square"><LockKeyhole size={20}/></span>
-      <h1>Sandbox panel access</h1>
-      <p>Enter the access key to open the Sandbox panel.</p>
+      <h1>Sandbox operator access</h1>
+      <p>Enter your access key to manage Fystack Sandbox payment links.</p>
       <form className="form" onSubmit={onSubmit}>
         <label>Panel access key<input name="token" type="password" autoComplete="current-password" required/></label>
         {error && <p className="warning" role="alert">{error}</p>}
         <button className="button primary">Open panel <ArrowRight size={17}/></button>
       </form>
+      {publicDemoId && <a className="button secondary full" href={demoPath}>View live demo <ArrowUpRight size={16}/></a>}
     </section>
     <a className="back" href="/"><ArrowLeft size={16}/> Back to home</a>
   </div>;
@@ -110,7 +115,7 @@ function WalletGate({ onConnect, error, busy }) {
       </button>
       {error && <p className="warning" role="alert">{error}</p>}
       <p className="wallet-instruction">Use the <a className="text-button" href="https://varialwallet.com/" target="_blank" rel="noreferrer">Varial Wallet</a> extension in your desktop browser.</p>
-      <a className="button secondary full" href="/panel/demo">Sandbox demo panel <ArrowUpRight size={16}/></a>
+      <a className="button secondary full" href={demoPath}>{publicDemoId ? 'View live demo' : 'Sandbox demo panel'} <ArrowUpRight size={16}/></a>
     </section>
     <a className="back" href="/"><ArrowLeft size={16}/> Back to home</a>
   </div>;
@@ -172,6 +177,7 @@ function Dashboard({ notify, address, onLogout, onExpired }) {
     load();
   }, []);
   async function load() {
+    const submittedKey = !personal && sessionStorage.getItem(tokenKey);
     try { setInvoices(await api(personal ? '/wallet/invoices' : '/invoices')); setLocked(false); setError(''); }
     catch (err) {
       if (personal && err.status === 401) return onExpired();
@@ -180,7 +186,7 @@ function Dashboard({ notify, address, onLogout, onExpired }) {
         setInvoices(null);
       }
       setLocked(err.status === 401);
-      setError(err.message);
+      setError(err.status === 401 ? (submittedKey ? 'The access key is invalid.' : '') : err.message);
     }
   }
   async function check() {
@@ -235,7 +241,7 @@ function Dashboard({ notify, address, onLogout, onExpired }) {
   </div>;
 }
 
-function Payment({ id, notify }) {
+function Payment({ id, notify, publicDemo }) {
   const [invoice, setInvoice] = useState();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -249,6 +255,7 @@ function Payment({ id, notify }) {
     return () => { active = false; clearInterval(t); };
   }, [id, invoice?.status, invoice?.mode, busy]);
   const stage = invoice?.stages.find(item => item.due);
+  const backHref = publicDemo ? '/' : invoice && invoice.mode !== 'wallet' ? sandboxPath : '/panel';
   async function copy(value) {
     try { await navigator.clipboard.writeText(value); notify('Copied to clipboard'); }
     catch { setError('Clipboard access failed. Select the text to copy it.'); }
@@ -277,10 +284,10 @@ function Payment({ id, notify }) {
     finally { setBusy(''); }
   }
   return <div className="pay-page"><header className="pay-header"><a href="/" aria-label="KaporaLink home"><Brand/></a><Network/></header>
-  <main className="pay-wrap"><a className="back" href={invoice && invoice.mode !== 'wallet' ? '/panel/demo' : '/panel'}><ArrowLeft size={16}/> Dashboard</a>
+  <main className="pay-wrap"><a className="back" href={backHref}><ArrowLeft size={16}/> {publicDemo ? 'Back to home' : 'Dashboard'}</a>
   {invoice ? <div className="pay-grid"><section className="pay-summary feature"><span className="feature-kicker"><FileText size={17}/> {shortCode(invoice.id)}</span><h1>{invoice.project}</h1><p>{invoice.client}</p><div className="pay-total"><span>Total</span><strong><Money value={invoice.total} asset={invoice.asset}/></strong></div><Rail invoice={invoice} hero/></section>
   <div className="pay-right"><section className="panel pay-card"><div className="pay-card-top"><span className="small-square"><Wallet size={21}/></span><Status invoice={invoice}/></div>
-    <h2>{stage?.id === 'deposit' ? 'Project deposit' : stage ? 'Final balance' : 'Paid in full'}</h2><p>{stage ? (invoice.mode === 'sandbox' ? 'This payment goes to a Fystack Sandbox wallet on Stellar Testnet.' : 'Send this payment on Stellar Testnet.') : 'Both payments were confirmed on Stellar Testnet.'}</p>
+    <h2>{stage?.id === 'deposit' ? 'Project deposit' : stage ? 'Final balance' : 'Paid in full'}</h2><p>{stage ? (invoice.mode === 'sandbox' ? 'This payment goes to a Fystack Sandbox wallet on Stellar Testnet.' : 'Send this payment on Stellar Testnet.') : invoice.mode === 'sandbox' ? 'Both payments reached the Fystack Sandbox wallet on Stellar Testnet.' : 'Both payments were confirmed on Stellar Testnet.'}</p>
     {stage && <><div className="due numeric"><Money value={stage.due} asset={invoice.asset}/></div>
       <button className="button primary full" disabled={Boolean(busy)} onClick={() => action(invoice.mode === 'demo' ? 'demo' : 'wallet')}>{busy === 'demo' || busy === 'wallet' ? 'Waiting for Stellar confirmation…' : invoice.mode === 'demo' ? 'Pay with sample wallet' : 'Pay with Varial (Freighter)'} <ArrowRight size={17}/></button>
       {invoice.mode === 'demo' && <p className="hint">The sample wallet sends XLM on Stellar Testnet.</p>}
@@ -289,7 +296,7 @@ function Payment({ id, notify }) {
       <form onSubmit={event => { event.preventDefault(); action('hash'); }}><label>Stellar transaction ID<input placeholder="Transaction hash" value={txHash} onChange={e => setTxHash(e.target.value)} pattern="[a-fA-F0-9]{64}" required/></label><button className="button secondary" disabled={Boolean(busy)}>Verify</button></form></div>}
     </>}
     {error && <p className="warning" role="alert">{error}</p>}
-    <div className="pay-actions"><button className="text-button" onClick={() => copy(location.href)}><Copy size={15}/> Copy link</button><button className="text-button" disabled={Boolean(busy)} onClick={() => action('sync')}><RefreshCw size={15}/> {busy === 'sync' ? 'Checking…' : 'Check for payments'}</button></div>
+    <div className="pay-actions"><button className="text-button" onClick={() => copy(location.href)}><Copy size={15}/> Copy link</button>{(!publicDemo || stage) && <button className="text-button" disabled={Boolean(busy)} onClick={() => action('sync')}><RefreshCw size={15}/> {busy === 'sync' ? 'Checking…' : 'Check for payments'}</button>}</div>
   </section>
   <section className="panel receipts"><h2>Transaction receipts</h2>{invoice.payments.length ? <ul>{invoice.payments.map((payment, index) => <li key={`${payment.hash}-${index}`}><span>{stageTitle[payment.stage]}</span><strong><Money value={payment.amount} asset={invoice.asset}/></strong><Explorer hash={payment.hash}/></li>)}</ul> : <p>Confirmed payments will appear here.</p>}</section></div></div> : <p className={error ? 'warning' : 'empty-state'}>{error || 'Loading payment link…'}</p>}
   </main></div>;
@@ -299,13 +306,15 @@ function App() {
   const [toast, setToast] = useState('');
   const timer = useRef();
   function notify(message) { clearTimeout(timer.current); setToast(message); timer.current = setTimeout(() => setToast(''), 3200); }
-  const id = /^\/pay\/([^/]+)\/?$/.exec(location.pathname)?.[1];
-  const panel = /^\/panel\/?$/.test(location.pathname);
   const demo = /^\/panel\/demo\/?$/.test(location.pathname);
+  const id = demo ? publicDemoId : /^\/pay\/([^/]+)\/?$/.exec(location.pathname)?.[1];
+  const publicDemo = Boolean(publicDemoId) && id === publicDemoId;
+  const panel = /^\/panel\/?$/.test(location.pathname);
+  const sandbox = /^\/panel\/sandbox\/?$/.test(location.pathname) || (demo && !publicDemoId);
   useEffect(() => {
-    document.title = id ? 'Payment link · KaporaLink' : panel || demo ? 'Payments · KaporaLink' : 'KaporaLink · Deposits and final payments in one link';
-  }, [id, panel, demo]);
-  return <>{id ? <Payment id={id} notify={notify}/> : demo ? <Dashboard notify={notify}/> : panel ? <WalletPanel notify={notify}/> : <OrbitCardsHero brand={<Brand/>}/>}<div className="toast-region" role="status">{toast && <div className="toast"><Check size={18}/>{toast}</div>}</div></>;
+    document.title = publicDemo ? 'Live demo · KaporaLink' : id ? 'Payment link · KaporaLink' : panel || sandbox ? 'Payments · KaporaLink' : 'KaporaLink · Deposits and final payments in one link';
+  }, [id, publicDemo, panel, sandbox]);
+  return <>{id ? <Payment id={id} publicDemo={publicDemo} notify={notify}/> : sandbox ? <Dashboard notify={notify}/> : panel ? <WalletPanel notify={notify}/> : <OrbitCardsHero brand={<Brand/>} demoHref={publicDemoId ? demoPath : undefined}/>}<div className="toast-region" role="status">{toast && <div className="toast"><Check size={18}/>{toast}</div>}</div></>;
 }
 
 createRoot(document.getElementById('root')).render(<App/>);

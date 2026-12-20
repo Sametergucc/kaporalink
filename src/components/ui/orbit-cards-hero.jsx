@@ -35,7 +35,7 @@ function PaymentOrbit() {
   </figure>;
 }
 
-export function OrbitCardsHero({ brand }) {
+export function OrbitCardsHero({ brand, demoHref }) {
   return <div className="landing">
     <header className="landing-header">
       <a className="landing-brand" href="/" aria-label="KaporaLink home">{brand}</a>
@@ -51,7 +51,8 @@ export function OrbitCardsHero({ brand }) {
           <p className="landing-description">Collect a deposit before you start and the final balance when you deliver. Send your client one link and track both payments in the same place.</p>
           <div className="landing-actions">
             <a className="button primary" href="/panel">Connect your wallet <ArrowRight size={18}/></a>
-            <a className="button landing-outline" href="#how-it-works">See how it works <ArrowDown size={17}/></a>
+            {demoHref ? <a className="button landing-outline" href={demoHref}>View live demo <ArrowUpRight size={17}/></a>
+              : <a className="button landing-outline" href="#how-it-works">See how it works <ArrowDown size={17}/></a>}
           </div>
         </div>
         <PaymentOrbit/>

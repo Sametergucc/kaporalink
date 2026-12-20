@@ -6,7 +6,7 @@
 
 [Live app on Vercel](https://kaporalink.vercel.app) · [Demo video with English narration and captions (2:31, MP4)](https://raw.githubusercontent.com/Sametergucc/kaporalink/codex/kaporalink/docs/kaporalink-demo.mp4) · [English captions (SRT)](kaporalink-demo.en.srt) · [Pitch deck (PDF)](kaporalink-pitch.pdf)
 
-[Open a completed Fystack Sandbox payment link on the live app](https://kaporalink.vercel.app/pay/9118eaa1ad2610cde2c40a35) to see both Stellar Testnet receipts.
+[Open the public Fystack Sandbox demo](https://kaporalink.vercel.app/panel/demo) to see both Stellar Testnet receipts.
 
 The demo shows wallet-specific dashboards, a connection check against Fystack Sandbox, and a client link that advances from deposit due to balance due to paid. The recorded payments are [0.30 XLM for the deposit](https://stellar.expert/explorer/testnet/tx/9401b5f47bd3b85cc067ff9c918a05808ac310ed8cfd65d7c1a5a864907505d6) and [0.70 XLM for the balance](https://stellar.expert/explorer/testnet/tx/c404ff80433311679fbabf31617194cbad980b3132955c78819d9dc8082c3ed2).
 

@@ -1,53 +1,173 @@
+<p align="center">
+  <img src="public/kaporalink-wordmark.webp" alt="KaporaLink" width="260">
+</p>
+
 # KaporaLink
 
-Freelancer ve küçük ajanslar için Stellar Testnet üzerinde kapora ve kalan ödeme takibi. Müşteri, tek bağlantıda iki ödeme adımını ve zincirde doğrulanan işlem makbuzlarını görür.
+**One payment link for a project deposit and the final balance.**
 
-[English quick start](#english-quick-start) · [Hackathon demo video and guide](docs/submission.md)
+KaporaLink helps freelancers and small agencies collect both milestone payments on Stellar Testnet. Clients see what they owe on the same page throughout the project, and freelancers can open a Stellar receipt for each confirmed payment.
 
-**Doğrulanan Sandbox demosu:** Fystack API’sinden alınan Stellar Testnet cüzdanına [0,30 XLM kapora](https://stellar.expert/explorer/testnet/tx/4f987dc5b14fed3376258064adfb5864f7181b2a43fd9c68948d7a39544b86b0) ve [0,70 XLM kalan ödeme](https://stellar.expert/explorer/testnet/tx/0ba0041c74fc7e8fe5b1d3008930a6910304b9c1aa24fbb9c38d8236267bf8a5) ulaştı. İki işlem Fystack Sandbox’ta onaylandı ve tahsilat kapandı.
+Built for the [Build Your Bridge Hackathon](https://demo.stellarpassport.xyz/hackathons/build-your-bridge-hackathon) · **Stellar Payments with Fystack & Gaian** track
 
-## Yerel önizleme
+[Demo video](#watch-the-demo) · [Verified transactions](#verified-testnet-payments) · [Run locally](#run-locally) · [Türkçe hızlı başlangıç](#türkçe-hızlı-başlangıç)
 
-Node.js 22.15 veya daha yeni bir sürüm gerekir.
+---
 
-```powershell
-npm install
+## The problem
+
+Freelancers often collect a deposit before starting work and a final payment upon delivery. When payment requests and receipts live in separate messages, clients have to find the latest instructions and freelancers have to match each transfer to the right project stage.
+
+| Where the workflow breaks | What KaporaLink gives you |
+| --- | --- |
+| Clients look through messages for the next payment request. | One reusable link shows the current amount due. |
+| A freelancer has to identify which stage an incoming transfer pays for. | Each stage has its own Stellar memo. |
+| Both sides need a record of what arrived. | Transaction receipts link directly to Stellar Expert. |
+
+## How a payment link works
+
+1. **Create the link.** Enter the project, client, total and deposit. In the personal dashboard, new links use the connected Stellar Testnet wallet. The Sandbox dashboard can use a deposit address retrieved from Fystack.
+2. **Collect the deposit.** The client opens the link and sees the deposit amount. Once Stellar confirms enough matching payments to cover it, the page shows the deposit receipt and advances to the final balance.
+3. **Collect the balance.** The client returns to the same link. When the balance is covered, the page shows **Paid in full** and displays the transaction receipts.
+
+```mermaid
+flowchart LR
+    A["Create project link"] --> B["Deposit due"]
+    B -->|"Deposit confirmed"| C["Final balance due"]
+    C -->|"Balance confirmed"| D["Paid in full"]
+    D --> E["Open Stellar receipts"]
+```
+
+---
+
+## Watch the demo
+
+[![KaporaLink demo video cover](docs/kaporalink-demo-preview.webp)](https://raw.githubusercontent.com/Sametergucc/kaporalink/ebec09b/docs/kaporalink-demo.mp4)
+
+| Resource | Link |
+| --- | --- |
+| **2:31 product walkthrough** | [Download the MP4 with English narration and captions](https://raw.githubusercontent.com/Sametergucc/kaporalink/ebec09b/docs/kaporalink-demo.mp4) |
+| English subtitle file | [SRT captions](docs/kaporalink-demo.en.srt) |
+| Project presentation | [Pitch deck (PDF)](docs/kaporalink-pitch.pdf) |
+| Hackathon submission materials | [Submission guide](docs/submission.md) |
+
+| Time | What the video shows |
+| --- | --- |
+| 0:00–0:27 | The problem and how one payment link serves both stages |
+| 0:27–0:45 | Two wallets opening separate dashboards |
+| 0:45–0:57 | Retrieving and checking the Fystack Sandbox receiving address |
+| 0:57–1:17 | Creating a 1.00 XLM project link with a 0.30 XLM deposit |
+| 1:17–1:39 | The client opening the link and viewing deposit instructions |
+| 1:39–2:05 | Verifying the deposit and collecting the 0.70 XLM balance |
+| 2:05–2:31 | Both transaction receipts and the paid dashboard |
+
+## Verified Testnet payments
+
+The recorded demo used a test wallet to send two transfers to the deposit address returned by Fystack Sandbox. Both transfers were confirmed on Stellar Testnet.
+
+| Milestone | Amount | Stellar ledger | Receipt |
+| --- | ---: | ---: | --- |
+| Deposit | 0.30 XLM | 6,354,098 | [View deposit on Stellar Expert](https://stellar.expert/explorer/testnet/tx/9401b5f47bd3b85cc067ff9c918a05808ac310ed8cfd65d7c1a5a864907505d6) |
+| Final balance | 0.70 XLM | 6,354,100 | [View balance on Stellar Expert](https://stellar.expert/explorer/testnet/tx/c404ff80433311679fbabf31617194cbad980b3132955c78819d9dc8082c3ed2) |
+
+A separate run also checked both incoming transfers in the Fystack Sandbox dashboard. [Sandbox verification record](docs/submission.md#sandbox-dashboard-verification)
+
+---
+
+## Why Stellar and Fystack
+
+| Component | How KaporaLink uses it |
+| --- | --- |
+| **Stellar Testnet** | Executes payments in test XLM or configured test USDC. A distinct text memo identifies each payment stage. |
+| **Fystack Sandbox** | The official SDK retrieves a deposit address for the configured Sandbox wallet and Stellar asset. |
+| **Stellar Horizon** | Confirms successful payment operations and matches the recipient, asset, issuer for USDC, and memo before crediting an invoice. Each operation is recorded once. |
+| **Varial (Freighter)** | Merchants sign a one-time sign-in message. Clients use the wallet extension to sign payment transactions. |
+| **Stellar Expert** | Lets anyone verify the transactions referenced in the receipts. |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Merchant["Merchant dashboard"] --> UI["React + Vite"]
+    Client["Client payment link"] --> UI
+    UI <-->|"Sign-in or payment signature"| Wallet["Varial wallet"]
+    UI --> API["Express API"]
+    UI -->|"Submit signed payment"| Horizon["Stellar Horizon"]
+    API <-->|"Sandbox deposit address"| Fystack["Fystack Sandbox SDK"]
+    API -->|"Read confirmed transactions"| Horizon
+    Horizon <--> Stellar["Stellar Testnet"]
+    API --> Database[("SQLite")]
+```
+
+Project names, client names, invoice terms and payment status are stored in SQLite. Stellar transactions carry the payment amount, asset, accounts and memo. The merchant dashboard is scoped to the signed-in wallet. The randomly generated client link is shareable and shows its invoice details to anyone who has the URL.
+
+This MVP uses direct Stellar Testnet transfers. The freelancer requests the final balance through the link when the work is delivered.
+
+---
+
+## Run locally
+
+Requires Node.js **22.15+** and npm.
+
+```bash
+git clone https://github.com/Sametergucc/kaporalink.git
+cd kaporalink
+npm ci
 npm run build
 npm start
 ```
 
-[Karşılama sayfasını](http://127.0.0.1:4173) açın ve **Connect your wallet** düğmesine basın. Masaüstü tarayıcıdaki [Varial (Freighter)](https://varialwallet.com/) eklentisinde Stellar Testnet ağına geçip giriş mesajını imzalayın. Her cüzdan yalnızca kendisine ait tahsilatları görür. Yeni bağlantılar, bağlanan cüzdana ödeme alır. XLM için hesap Stellar Testnet’te etkin olmalı. USDC için alıcı cüzdanda ayrıca test USDC trustline’ı gerekir.
+Open the [local app](http://127.0.0.1:4173). Local data is stored in `.data/kaporalink.sqlite`.
 
-[Sandbox demo panelinde](http://127.0.0.1:4173/panel/demo) örnek tahsilatı açın ve **Pay with sample wallet** düğmesine önce kapora, ardından kalan ödeme için basın. Sunucu Friendbot ile test XLM edinir ve iki ayrı Stellar Testnet işlemi gönderir. Her işlemden sonra Stellar Expert makbuzu görünür. Var olan Sandbox tahsilatları bu panelde kalır. Veriler `.data/kaporalink.sqlite` dosyasında saklanır.
+| Try | How |
+| --- | --- |
+| **Quick demo** | Open the [Sandbox demo panel](http://127.0.0.1:4173/panel/demo). On a fresh install without Fystack credentials, open the sample invoice and choose **Pay with sample wallet** for each stage. The sample uses Stellar Testnet XLM funded by Friendbot. |
+| **Personal dashboard** | Install [Varial (Freighter)](https://varialwallet.com/), select Stellar Testnet, and choose **Connect your wallet**. Activate your receiving account on Testnet. If you choose test USDC, open the matching trustline first. |
 
-## Fystack Sandbox ile USDC veya XLM
+### Run the Fystack Sandbox walkthrough
 
-1. [Fystack Sandbox çalışma alanınızda](https://enterprise-sandbox.fystack.io/) bir cüzdan ve HMAC API anahtarı oluşturun. Dashboard’dan Stellar **Testnet** varlığının ID’sini ve cüzdan ID’sini kopyalayın. Sunucu resmî `@fystack/sdk` ile Sandbox’a bağlanır ve ilgili varlığın yatırma adresini API’den alır.
-2. `.env.example` dosyasını `.env` olarak kopyalayın. `FYSTACK_API_KEY`, `FYSTACK_API_SECRET`, `FYSTACK_WALLET_ID`, `FYSTACK_STELLAR_ASSET_ID` ve `FYSTACK_ASSET` değerlerini girin. `FYSTACK_ASSET` için `USDC` veya `XLM` kullanın. Sandbox cüzdanını Stellar Testnet’te etkinleştirin. USDC için Fystack cüzdanında test USDC trustline’ını etkinleştirin. [Fystack testnet kılavuzu](https://docs.fystack.io/testnet-faucets)
-3. Sunucuyu yeniden başlatıp **Sandbox demo panel** sayfasını açın. **Connection** ekranında **Check connection** düğmesine basın. Ardından **New payment link** ekranında **Fystack Sandbox** seçin. Kapora ve kalan ödeme için farklı Stellar memo değerleri oluşturulur.
-4. Test varlıklarıyla fonlanmış bir Freighter cüzdanını **Testnet** ağına alın. Müşteri bağlantısındaki **Pay with Varial (Freighter)** düğmesini kullanın veya **Payment details** altındaki alıcı ve memo ile transferi gönderin. Her aşamadan sonra **Check for payments** düğmesi veya işlem kimliğiyle onayı doğrulayabilirsiniz. Açık Sandbox ödeme sayfası zincir kayıtlarını düzenli aralıklarla da kontrol eder.
-5. Webhook kullanmak için Fystack’e HTTPS üzerinden ulaşılabilen `https://<uygulama>/api/fystack/webhook` adresini `deposit.confirmed` için kaydedin ve webhook doğrulama anahtarını `FYSTACK_WEBHOOK_PUBLIC_KEY` olarak ekleyin. Uygulama imzayı resmî SDK ile doğrular, işlem ayrıntılarını Stellar Testnet’ten alır, varlık, alıcı ve memo eşleşirse kaydı işler. Aynı zincir işleminin yeniden işlenmesi tahsilatı ikiye katlamaz.
+1. Copy [`.env.example`](.env.example) to `.env`. Add your Fystack Sandbox HMAC API key and secret, wallet ID, and Stellar Testnet asset ID in `FYSTACK_API_KEY`, `FYSTACK_API_SECRET`, `FYSTACK_WALLET_ID` and `FYSTACK_STELLAR_ASSET_ID`. Use the XLM asset ID and set `FYSTACK_ASSET=XLM` for the script below.
+2. Restart KaporaLink. Open **Connection → Check connection** in the **Sandbox demo panel** to see the receiving address. Activate an unfunded wallet with Friendbot if needed. [Fystack Testnet faucets](https://docs.fystack.io/testnet-faucets)
+3. In a second terminal, run the walkthrough. It creates a 1.00 XLM link, sends both Testnet transfers and prints the payment URL and transaction receipts.
 
-### Sandbox jüri demosu
+```bash
+npm run demo:sandbox
+```
 
-Sunucuyu `FYSTACK_ASSET=XLM` ile başlatın ve ikinci terminalde `npm run demo:sandbox` çalıştırın. Komut Sandbox API’sinden cüzdan adresini alır, yeni bir 1 XLM tahsilatı oluşturur, Friendbot ile fonlanmış bir örnek cüzdandan 0,30 XLM ve 0,70 XLM gönderir ve iki işlem makbuzunu yazdırır. Kesinti olursa komutun gösterdiği tahsilat kimliğiyle `npm run demo:sandbox -- <kimlik>` kullanın.
+If interrupted, resume with `npm run demo:sandbox -- <invoice-id>`. For a manual run, create a link with **Fystack Sandbox** as the payment destination, then sign each stage in Varial. Test USDC is available in the manual flow with matching trustlines on the receiving and paying wallets.
 
-### Ağdan erişim
+<details>
+<summary>HTTPS and optional webhook configuration</summary>
 
-Varsayılan dinleme adresi `127.0.0.1`. Uygulamayı bir HTTPS ters proxy arkasında ağdan açmak için `HOST=0.0.0.0`, `COOKIE_SECURE=true` ve en az 24 karakterlik rastgele bir `ADMIN_TOKEN` ayarlayın. Bu anahtar Sandbox demo panelini korur. Kişisel panel tek kullanımlık Stellar imzası ve HttpOnly oturum çereziyle çalışır. Müşteri bağlantısı 24 rastgele onaltılık karakter içerir ve bağlantıyı alan kişi ödeme bilgilerini görebilir. Uygulama Stellar Testnet içindir.
+For network access behind an HTTPS reverse proxy, set `HOST=0.0.0.0`, `COOKIE_SECURE=true` and a random `ADMIN_TOKEN` of at least 24 characters. The token protects access to the Sandbox operator panel.
 
-### Teknik yapı
+To use the webhook, register `https://<your-app>/api/fystack/webhook` for `deposit.confirmed` in Fystack Sandbox. Set `FYSTACK_WEBHOOK_PUBLIC_KEY` to the webhook public key in hex. The server verifies the signed event and checks the payment against Stellar before recording it.
 
-React, Vite, Express ve SQLite. Tutarlar 7 ondalık hane hassasiyetinde tam sayı olarak tutulur. Ödemeler aşama bazında toplanır. İmzalı Fystack bildirimi ve manuel kontrol aynı zincir doğrulama yolunu kullanır. `npm test` tahsilat kurallarını; `npm run build` üretim derlemesini kontrol eder.
+</details>
 
-Arayüz referansları: [21st Orbit Hero](https://21st.dev/@floodesign/components/orbit-cards-hero), [21st Invoice History Table](https://21st.dev/@ziegfiroyt/components/settings64) ve [Unslop, Damir Sokolovsky](https://x.com/heydamir).
+### Verification commands
 
-## English quick start
+```bash
+npm test
+npm run build
+```
 
-KaporaLink gives freelancers one payment link for a project deposit and its final balance. Each milestone uses a distinct Stellar memo. The app matches confirmed payments by memo, receiving address and asset, then shows the remaining amount and explorer receipts.
+The tests cover payment amounts, matching and deduplication, and separation between wallet dashboards.
 
-1. With Node 22.15 or newer, run `npm ci`, `npm run build`, and `npm start`.
-2. Open [the local app](http://127.0.0.1:4173) and choose **Connect your wallet** for a personal wallet panel. For a walkthrough without an extension, use the [Sandbox demo panel](http://127.0.0.1:4173/panel/demo). Its sample invoice demonstrates both steps with real Stellar Testnet XLM via Friendbot. Choose **Pay with sample wallet** once for each milestone.
-3. For the sponsored track, copy `.env.example` to `.env` and enter credentials from the [Fystack Sandbox](https://enterprise-sandbox.fystack.io/). Use a Stellar Testnet XLM asset ID with `FYSTACK_ASSET=XLM` for the automated walkthrough, or use Testnet USDC with a configured trustline and a funded Freighter wallet. With the server restarted, run `npm run demo:sandbox` in another terminal for the XLM walkthrough.
+## Repository map
 
-The local preview uses its own Stellar wallet. The Sandbox walkthrough fetches a deposit address through Fystack's official SDK and makes both Testnet payments to that wallet. The app also supports Fystack's signed `deposit.confirmed` webhook. See the [submission guide](docs/submission.md) for the public verification links and demo steps.
+| Path | Contents |
+| --- | --- |
+| [`src/`](src/) | Landing page, wallet dashboards, payment page and receipts |
+| [`server/`](server/) | API, wallet sign-in, SQLite storage and Stellar reconciliation |
+| [`scripts/`](scripts/) | Fystack Sandbox walkthrough |
+| [`test/`](test/) | Payment and wallet-isolation tests |
+| [`docs/`](docs/) | Demo, subtitles, pitch deck and transaction evidence |
+
+UI references include [21st Orbit Hero](https://21st.dev/@floodesign/components/orbit-cards-hero), [21st Invoice History Table](https://21st.dev/@ziegfiroyt/components/settings64) and [Unslop](https://x.com/heydamir).
+
+## Türkçe hızlı başlangıç
+
+KaporaLink, freelancer ve küçük ajansların bir proje için kapora ile kalan ödemeyi aynı bağlantıdan almasını sağlar. Her ödemenin Stellar Testnet makbuzu bağlantıda görünür.
+
+Node.js 22.15 veya daha yeni bir sürümle `npm ci`, `npm run build` ve `npm start` komutlarını çalıştır. [Yerel uygulamayı](http://127.0.0.1:4173) aç. Kendi panelin için **Connect your wallet**, eklentisiz örnek akış için **Sandbox demo panel** seçeneğini kullan.

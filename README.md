@@ -4,6 +4,8 @@ Freelancer ve küçük ajanslar için Stellar Testnet üzerinde kapora ve kalan 
 
 [English quick start](#english-quick-start) · [Hackathon submission and demo guide](docs/submission.md)
 
+**Doğrulanan Sandbox demosu:** Fystack API’sinden alınan Stellar Testnet cüzdanına [0,30 XLM kapora](https://stellar.expert/explorer/testnet/tx/4f987dc5b14fed3376258064adfb5864f7181b2a43fd9c68948d7a39544b86b0) ve [0,70 XLM kalan ödeme](https://stellar.expert/explorer/testnet/tx/0ba0041c74fc7e8fe5b1d3008930a6910304b9c1aa24fbb9c38d8236267bf8a5) ulaştı. İki işlem Fystack Sandbox’ta onaylandı ve tahsilat kapandı.
+
 ## Yerel önizleme
 
 Node.js 22.15 veya daha yeni bir sürüm gerekir.

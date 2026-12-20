@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { Asset, BASE_FEE, Horizon, Keypair, Memo, Networks, Operation, StrKey, TransactionBuilder } from '@stellar/stellar-sdk';
-import { amountText, amountUnits, deleteState, getState, recordPayment, setState, stageMemo, viewInvoice } from './store.mjs';
+import { amountText, amountUnits, db, deleteState, getOrCreateState, getState, recordPayment, setState, stageMemo, viewInvoice } from './store.mjs';
 
 export const horizonUrl = 'https://horizon-testnet.stellar.org';
 export const horizon = new Horizon.Server(horizonUrl, { timeout: 15000 });
@@ -23,12 +24,7 @@ export async function readHorizon(path) {
 }
 
 export function demoReceiver() {
-  let receiver = getState('demo-receiver');
-  if (!receiver) {
-    receiver = Keypair.random().publicKey();
-    setState('demo-receiver', receiver);
-  }
-  return receiver;
+  return getOrCreateState('demo-receiver', () => Keypair.random().publicKey());
 }
 
 export async function fundTestnetAccount(address) {
@@ -55,14 +51,14 @@ export function matchPayment(invoice, operation, transaction) {
 
 function saveConfirmed(invoice, operation, transaction) {
   const payment = matchPayment(invoice, operation, transaction);
-  if (payment) recordPayment(invoice, payment.stage, payment);
+  if (payment) return recordPayment(invoice, payment.stage, payment);
 }
 
 export async function reconcileHash(invoice, hash) {
   const [transaction, operations] = await Promise.all([
     readHorizon(`/transactions/${hash}`), readHorizon(`/transactions/${hash}/operations?limit=200`)
   ]);
-  for (const operation of operations._embedded.records) saveConfirmed(invoice, operation, transaction);
+  for (const operation of operations._embedded.records) await saveConfirmed(invoice, operation, transaction);
 }
 
 export function syncInvoice(invoice) {
@@ -79,7 +75,7 @@ export function syncInvoice(invoice) {
       const records = page._embedded.records;
       for (const operation of records) {
         if (Date.parse(operation.created_at) + 1000 < Date.parse(invoice.created)) return viewInvoice(invoice);
-        if (operation.transaction) saveConfirmed(invoice, operation, operation.transaction);
+        if (operation.transaction) await saveConfirmed(invoice, operation, operation.transaction);
       }
       if (records.length < 200) return viewInvoice(invoice);
       cursor = records.at(-1).paging_token;
@@ -94,14 +90,28 @@ export async function makePayment(invoice, stage, source) {
     .addMemo(Memo.text(stage.memo)).setTimeout(60).build();
 }
 
+async function useDemoWallet(pay) {
+  const now = new Date().toISOString();
+  // The lease outlives a hosted request and prevents concurrent use of the Stellar sequence.
+  const lease = `${new Date(Date.now() + 120_000).toISOString()}|${randomUUID()}`;
+  const lock = await db.run(`INSERT INTO state VALUES ('demo-payment-lease', ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE state.value < ?`, lease, now);
+  if (!lock.changes) throw Object.assign(new Error('The sample wallet is busy. Try again in a moment.'), { status: 429 });
+  try {
+    return await pay();
+  } finally {
+    await db.run("DELETE FROM state WHERE key = 'demo-payment-lease' AND value = ?", lease);
+  }
+}
+
 export function payDemo(invoice, stageId) {
-  const task = demoQueue.then(async () => {
+  const task = demoQueue.then(() => useDemoWallet(async () => {
     const stateKey = `pending-${invoice.id}-${stageId}`;
     const synced = await syncInvoice(invoice);
-    const pending = getState(stateKey);
+    const pending = await getState(stateKey);
     const stage = synced.stages.find(item => item.due > 0);
     if (stage?.id !== stageId) {
-      deleteState(stateKey);
+      await deleteState(stateKey);
       return synced;
     }
     let transaction;
@@ -110,33 +120,29 @@ export function payDemo(invoice, stageId) {
       const hash = transaction.hash().toString('hex');
       try {
         await reconcileHash(invoice, hash);
-        deleteState(stateKey);
+        await deleteState(stateKey);
         return viewInvoice(invoice);
       } catch (error) {
         if (error.horizonStatus !== 404) throw error;
       }
       if (Number(transaction.timeBounds.maxTime) < Date.now() / 1000 - 15) {
-        deleteState(stateKey);
+        await deleteState(stateKey);
         transaction = null;
       }
     }
     if (!transaction) {
-      let secret = getState('demo-payer');
-      if (!secret) {
-        secret = Keypair.random().secret();
-        setState('demo-payer', secret);
-      }
+      const secret = await getOrCreateState('demo-payer', () => Keypair.random().secret());
       const signer = Keypair.fromSecret(secret);
       await Promise.all([fundTestnetAccount(invoice.receiver), fundTestnetAccount(signer.publicKey())]);
       transaction = await makePayment(invoice, stage, signer.publicKey());
       transaction.sign(signer);
-      setState(stateKey, transaction.toXDR());
+      await setState(stateKey, transaction.toXDR());
     }
     const result = await horizon.submitTransaction(transaction);
     await reconcileHash(invoice, result.hash);
-    deleteState(stateKey);
+    await deleteState(stateKey);
     return viewInvoice(invoice);
-  });
+  }));
   demoQueue = task.catch(() => {});
   return task;
 }

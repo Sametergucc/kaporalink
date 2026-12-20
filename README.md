@@ -10,7 +10,7 @@ KaporaLink helps freelancers and small agencies collect both milestone payments 
 
 Built for the [Build Your Bridge Hackathon](https://demo.stellarpassport.xyz/hackathons/build-your-bridge-hackathon) · **Stellar Payments with Fystack & Gaian** track
 
-**[Download the demo video (2:31, MP4)](https://raw.githubusercontent.com/Sametergucc/kaporalink/ebec09b/docs/kaporalink-demo.mp4)** · English narration and captions
+**[Open KaporaLink on Vercel](https://kaporalink.vercel.app)** · **[Download the demo video (2:31, MP4)](https://raw.githubusercontent.com/Sametergucc/kaporalink/ebec09b/docs/kaporalink-demo.mp4)**
 
 [Video timeline](#watch-the-demo) · [Verified transactions](#verified-testnet-payments) · [Run locally](#run-locally) · [Türkçe hızlı başlangıç](#türkçe-hızlı-başlangıç)
 
@@ -48,6 +48,8 @@ flowchart LR
 
 | Resource | Link |
 | --- | --- |
+| **Live application** | [kaporalink.vercel.app](https://kaporalink.vercel.app) |
+| Completed live payment example | [Open the Fystack Sandbox invoice and both receipts](https://kaporalink.vercel.app/pay/9118eaa1ad2610cde2c40a35) |
 | **2:31 product walkthrough** | [Download the MP4 with English narration and captions](https://raw.githubusercontent.com/Sametergucc/kaporalink/ebec09b/docs/kaporalink-demo.mp4) |
 | English subtitle file | [SRT captions](docs/kaporalink-demo.en.srt) |
 | Project presentation | [Pitch deck (PDF)](docs/kaporalink-pitch.pdf) |
@@ -98,10 +100,10 @@ flowchart TD
     API <-->|"Sandbox deposit address"| Fystack["Fystack Sandbox SDK"]
     API -->|"Read confirmed transactions"| Horizon
     Horizon <--> Stellar["Stellar Testnet"]
-    API --> Database[("SQLite")]
+    API --> Database[("Neon Postgres on Vercel / SQLite locally")]
 ```
 
-Project names, client names, invoice terms and payment status are stored in SQLite. Stellar transactions carry the payment amount, asset, accounts and memo. The merchant dashboard is scoped to the signed-in wallet. The randomly generated client link is shareable and shows its invoice details to anyone who has the URL.
+Project names, client names, invoice terms and payment status are stored in Neon Postgres on Vercel and SQLite for local development. Stellar transactions carry the payment amount, asset, accounts and memo. The merchant dashboard is scoped to the signed-in wallet. The randomly generated client link is shareable and shows its invoice details to anyone who has the URL.
 
 This MVP uses direct Stellar Testnet transfers. The freelancer requests the final balance through the link when the work is delivered.
 
@@ -141,6 +143,8 @@ If interrupted, resume with `npm run demo:sandbox -- <invoice-id>`. For a manual
 <details>
 <summary>HTTPS and optional webhook configuration</summary>
 
+The Vercel deployment uses a Neon database through `DATABASE_URL`. Set `ADMIN_TOKEN` and the Fystack Sandbox settings as server-side Vercel environment variables. Hosted wallet cookies require HTTPS automatically.
+
 For network access behind an HTTPS reverse proxy, set `HOST=0.0.0.0`, `COOKIE_SECURE=true` and a random `ADMIN_TOKEN` of at least 24 characters. The token protects access to the Sandbox operator panel.
 
 To use the webhook, register `https://<your-app>/api/fystack/webhook` for `deposit.confirmed` in Fystack Sandbox. Set `FYSTACK_WEBHOOK_PUBLIC_KEY` to the webhook public key in hex. The server verifies the signed event and checks the payment against Stellar before recording it.
@@ -161,7 +165,8 @@ The tests cover payment amounts, matching and deduplication, and separation betw
 | Path | Contents |
 | --- | --- |
 | [`src/`](src/) | Landing page, wallet dashboards, payment page and receipts |
-| [`server/`](server/) | API, wallet sign-in, SQLite storage and Stellar reconciliation |
+| [`server/`](server/) | API, wallet sign-in, database storage and Stellar reconciliation |
+| [`api/`](api/) | Vercel Function entry point |
 | [`scripts/`](scripts/) | Fystack Sandbox walkthrough |
 | [`test/`](test/) | Payment and wallet-isolation tests |
 | [`docs/`](docs/) | Demo, subtitles, pitch deck and transaction evidence |

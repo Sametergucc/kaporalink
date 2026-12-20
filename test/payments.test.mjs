@@ -11,8 +11,8 @@ test('tutarlar Stellar hassasiyetinde kayıpsız çevrilir', () => {
   assert.ok(Number.isNaN(amountUnits('3.00000001')));
 });
 
-test('aşama, alıcı, varlık ve zincir başarısı doğrulanır, tekrarlar düşülür', () => {
-  const invoice = createInvoice({ project: 'Test', client: 'Test', total: amountUnits(100), deposit: amountUnits(30),
+test('aşama, alıcı, varlık ve zincir başarısı doğrulanır, tekrarlar düşülür', async () => {
+  const invoice = await createInvoice({ project: 'Test', client: 'Test', total: amountUnits(100), deposit: amountUnits(30),
     mode: 'sandbox', asset: 'USDC', receiver: 'fixture' });
   const operation = { id: '1', type: 'payment', to: invoice.receiver, asset_code: 'USDC', asset_issuer: usdcIssuer,
     amount: '30', created_at: new Date().toISOString() };
@@ -22,14 +22,14 @@ test('aşama, alıcı, varlık ve zincir başarısı doğrulanır, tekrarlar dü
   assert.equal(matchPayment(invoice, operation, { ...tx, successful: false }), undefined);
   assert.equal(matchPayment(invoice, operation, { ...tx, memo: 'other' }), undefined);
   const payment = matchPayment(invoice, operation, tx);
-  recordPayment(invoice, payment.stage, payment);
-  recordPayment(invoice, payment.stage, payment);
-  assert.equal(viewInvoice(invoice).status, 'balance');
-  assert.equal(viewInvoice(invoice).due, amountUnits(70));
-  assert.equal(viewInvoice(invoice).payments.length, 1);
+  await recordPayment(invoice, payment.stage, payment);
+  await recordPayment(invoice, payment.stage, payment);
+  assert.equal((await viewInvoice(invoice)).status, 'balance');
+  assert.equal((await viewInvoice(invoice)).due, amountUnits(70));
+  assert.equal((await viewInvoice(invoice)).payments.length, 1);
   const balance = matchPayment(invoice, { ...operation, id: '2', amount: '70' },
     { ...tx, memo: stageMemo(invoice, 'balance'), hash: 'balance' });
-  recordPayment(invoice, balance.stage, balance);
-  assert.equal(viewInvoice(invoice).status, 'paid');
-  assert.equal(viewInvoice(invoice).due, 0);
+  await recordPayment(invoice, balance.stage, balance);
+  assert.equal((await viewInvoice(invoice)).status, 'paid');
+  assert.equal((await viewInvoice(invoice)).due, 0);
 });

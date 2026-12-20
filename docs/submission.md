@@ -4,7 +4,9 @@
 
 **Summary:** KaporaLink helps freelancers and small agencies collect a project deposit and its final balance from a single link. Clients see which installment is due and can open a Stellar receipt after each payment.
 
-[Demo video with English narration and captions (2:31, MP4)](https://raw.githubusercontent.com/Sametergucc/kaporalink/codex/kaporalink/docs/kaporalink-demo.mp4) · [English captions (SRT)](kaporalink-demo.en.srt) · [Pitch deck (PDF)](kaporalink-pitch.pdf)
+[Live app on Vercel](https://kaporalink.vercel.app) · [Demo video with English narration and captions (2:31, MP4)](https://raw.githubusercontent.com/Sametergucc/kaporalink/codex/kaporalink/docs/kaporalink-demo.mp4) · [English captions (SRT)](kaporalink-demo.en.srt) · [Pitch deck (PDF)](kaporalink-pitch.pdf)
+
+[Open a completed Fystack Sandbox payment link on the live app](https://kaporalink.vercel.app/pay/9118eaa1ad2610cde2c40a35) to see both Stellar Testnet receipts.
 
 The demo shows wallet-specific dashboards, a connection check against Fystack Sandbox, and a client link that advances from deposit due to balance due to paid. The recorded payments are [0.30 XLM for the deposit](https://stellar.expert/explorer/testnet/tx/9401b5f47bd3b85cc067ff9c918a05808ac310ed8cfd65d7c1a5a864907505d6) and [0.70 XLM for the balance](https://stellar.expert/explorer/testnet/tx/c404ff80433311679fbabf31617194cbad980b3132955c78819d9dc8082c3ed2).
 
@@ -30,7 +32,7 @@ Horizon confirmed the asset, destination and independent milestone memo for both
 
 - **Fystack Sandbox** provides the receiving address for the configured Stellar Testnet wallet and asset through its official SDK. A signed deposit webhook can trigger reconciliation.
 - **Stellar Testnet and Horizon** execute and verify the two payments. Incoming operations are matched by destination account, asset issuer and stage memo. Replayed deposit events do not increase the invoice total paid.
-- **React, Express and SQLite** provide the merchant dashboard, client payment link and persistent receipts. Freighter signs customer transactions on the Testnet path.
+- **React and Express** provide the merchant dashboard and client payment link. Receipts are stored in Neon Postgres on Vercel and SQLite locally. Freighter signs customer transactions on Testnet.
 
 ## Stellar Passport
 

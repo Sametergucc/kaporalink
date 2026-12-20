@@ -15,10 +15,10 @@ test('wallet sessions isolate merchant panels and preserve public payment links'
   const first = Keypair.random();
   const second = Keypair.random();
   const fields = { client: 'Test client', total: 10000000, deposit: 3000000, asset: 'XLM' };
-  const receipt = createInvoice({ ...fields, project: 'First merchant', mode: 'wallet', receiver: first.publicKey(), owner: first.publicKey() });
-  createInvoice({ ...fields, project: 'Second merchant', mode: 'wallet', receiver: second.publicKey(), owner: second.publicKey() });
-  createInvoice({ ...fields, project: 'Operator example', mode: 'demo', receiver: first.publicKey() });
-  setState('seed', '1');
+  const receipt = await createInvoice({ ...fields, project: 'First merchant', mode: 'wallet', receiver: first.publicKey(), owner: first.publicKey() });
+  await createInvoice({ ...fields, project: 'Second merchant', mode: 'wallet', receiver: second.publicKey(), owner: second.publicKey() });
+  await createInvoice({ ...fields, project: 'Operator example', mode: 'demo', receiver: first.publicKey() });
+  await setState('seed', '1');
   db.close();
 
   const server = spawn(process.execPath, ['server/index.mjs'], {

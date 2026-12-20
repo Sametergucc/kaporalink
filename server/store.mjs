@@ -1,29 +1,7 @@
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
+import { db } from './database.mjs';
 
-const file = process.env.DB_PATH || '.data/kaporalink.sqlite';
-if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
-export const db = new DatabaseSync(file);
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
-  CREATE TABLE IF NOT EXISTS invoices (
-    id TEXT PRIMARY KEY, project TEXT NOT NULL, client TEXT NOT NULL,
-    total INTEGER NOT NULL, deposit INTEGER NOT NULL, asset TEXT NOT NULL,
-    mode TEXT NOT NULL, receiver TEXT NOT NULL, created TEXT NOT NULL, owner TEXT
-  );
-  CREATE TABLE IF NOT EXISTS payments (
-    operation TEXT PRIMARY KEY, invoice TEXT NOT NULL REFERENCES invoices(id),
-    stage TEXT NOT NULL, amount INTEGER NOT NULL, hash TEXT NOT NULL, date TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-`);
-if (!db.prepare('PRAGMA table_info(invoices)').all().some(column => column.name === 'owner')) {
-  db.exec('ALTER TABLE invoices ADD COLUMN owner TEXT');
-}
-db.exec('CREATE INDEX IF NOT EXISTS invoices_owner_created ON invoices(owner, created DESC)');
+export { db };
 
 export const units = 10_000_000;
 export function amountUnits(value) {
@@ -37,27 +15,37 @@ export function amountText(value) {
   return `${Math.floor(value / units)}${fraction ? `.${fraction}` : ''}`;
 }
 
-export const getInvoice = id => db.prepare('SELECT * FROM invoices WHERE id = ?').get(id);
-export const getState = key => db.prepare('SELECT value FROM state WHERE key = ?').get(key)?.value;
-export const setState = (key, value) => db.prepare('INSERT OR REPLACE INTO state VALUES (?, ?)').run(key, value);
-export const deleteState = key => db.prepare('DELETE FROM state WHERE key = ?').run(key);
+export const getInvoice = id => db.get('SELECT * FROM invoices WHERE id = ?', id);
+export const getState = async key => (await db.get('SELECT value FROM state WHERE key = ?', key))?.value;
+export const setState = (key, value) => db.run('INSERT INTO state VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
+export const deleteState = key => db.run('DELETE FROM state WHERE key = ?', key);
 
-export function createInvoice({ project, client, total, deposit, asset, mode, receiver, owner = null }) {
-  const id = randomBytes(12).toString('hex');
-  db.prepare('INSERT INTO invoices (id, project, client, total, deposit, asset, mode, receiver, created, owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, project, client, total, deposit, asset, mode, receiver, new Date().toISOString(), owner);
-  return getInvoice(id);
+export async function getOrCreateState(key, makeValue) {
+  const existing = await getState(key);
+  if (existing !== undefined) return existing;
+  const value = makeValue();
+  const inserted = await db.run('INSERT INTO state VALUES (?, ?) ON CONFLICT(key) DO NOTHING', key, value);
+  return inserted.changes ? value : getState(key);
+}
+
+export async function createInvoice({ project, client, total, deposit, asset, mode, receiver, owner = null, id }) {
+  const invoiceId = id || randomBytes(12).toString('hex');
+  const created = new Date().toISOString();
+  await db.run(`INSERT INTO invoices (id, project, client, total, deposit, asset, mode, receiver, created, owner)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+  invoiceId, project, client, total, deposit, asset, mode, receiver, created, owner);
+  return id ? getInvoice(invoiceId) : { id: invoiceId, project, client, total, deposit, asset, mode, receiver, created, owner };
 }
 
 export const stageMemo = (invoice, stage) => `KL${invoice.id}${stage === 'deposit' ? 'K' : 'B'}`;
 
 export function recordPayment(invoice, stage, payment) {
-  db.prepare('INSERT OR IGNORE INTO payments VALUES (?, ?, ?, ?, ?, ?)')
-    .run(payment.operation, invoice.id, stage, payment.amount, payment.hash, payment.date);
+  return db.run('INSERT INTO payments VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(operation) DO NOTHING',
+    payment.operation, invoice.id, stage, payment.amount, payment.hash, payment.date);
 }
 
-export function viewInvoice(invoice) {
-  const payments = db.prepare('SELECT stage, amount, hash, date FROM payments WHERE invoice = ? ORDER BY date, operation').all(invoice.id);
+export async function viewInvoice(invoice) {
+  const payments = await db.all('SELECT stage, amount, hash, date FROM payments WHERE invoice = ? ORDER BY date, operation', invoice.id);
   const stages = [['deposit', invoice.deposit], ['balance', invoice.total - invoice.deposit]].map(([id, target]) => {
     const received = payments.filter(payment => payment.stage === id).reduce((sum, payment) => sum + payment.amount, 0);
     return { id, target, received, due: Math.max(0, target - received), memo: stageMemo(invoice, id) };

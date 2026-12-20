@@ -18,31 +18,31 @@ async function request(path, body) {
 try {
   const config = await request('/config');
   if (!config.configured || config.fystackAsset !== 'XLM') {
-    throw new Error('Çalışan KaporaLink sunucusu için Sandbox ayarlarını ve FYSTACK_ASSET=XLM değerini .env dosyasına ekleyip sunucuyu yeniden başlatın.');
+    throw new Error('Add the Sandbox settings and FYSTACK_ASSET=XLM to .env, then restart KaporaLink.');
   }
   const connection = await request('/fystack/check', { activate: true });
   console.log(`Fystack Sandbox → Stellar Testnet XLM: ${connection.address}`);
   const invoice = resume
     ? await request(`/pay/${resume}`)
     : await request('/invoices', { mode: 'sandbox', project: 'Brand identity design', client: 'Studio Norte', total: '1', deposit: '0.3' });
-  assert.equal(invoice.receiver, connection.address, 'Tahsilat güncel Fystack Sandbox cüzdanına ait olmalı.');
+  assert.equal(invoice.receiver, connection.address, 'The payment link must use the configured Fystack Sandbox wallet.');
   assert.equal(invoice.mode, 'sandbox');
   assert.equal(invoice.asset, 'XLM');
-  console.log(`Ödeme sayfası: ${base}/pay/${invoice.id}`);
-  console.log(`Kesinti olursa aynı tahsilatta devam edin: npm run demo:sandbox -- ${invoice.id}`);
+  console.log(`Payment page: ${base}/pay/${invoice.id}`);
+  console.log(`To resume the same payment link: npm run demo:sandbox -- ${invoice.id}`);
   let state = invoice;
   for (const stage of ['deposit', 'balance']) {
     if (state.stages.find(item => item.id === stage)?.due) {
       state = await request(`/invoices/${invoice.id}/sandbox-demo`, { stage });
     }
     const milestone = state.stages.find(item => item.id === stage);
-    assert.equal(milestone.due, 0, `${stage} işlemi zincirde tam olarak karşılanmalı.`);
+    assert.equal(milestone.due, 0, `${stage} amount must be fully confirmed on-chain.`);
     const receipts = state.payments.filter(payment => payment.stage === stage);
     for (const receipt of receipts) console.log(`${stage}: https://stellar.expert/explorer/testnet/tx/${receipt.hash}`);
   }
   assert.equal(state.status, 'paid');
   assert.equal(state.due, 0);
-  console.log('Fystack Sandbox cüzdanına gelen kapora ve kalan ödeme Stellar Testnet üzerinde doğrulandı.');
+  console.log('Stellar Testnet confirmed both payments to the Fystack Sandbox wallet.');
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

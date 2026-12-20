@@ -18,7 +18,7 @@ export function once(key, operation) {
 
 export async function readHorizon(path) {
   const response = await fetch(new URL(path, horizonUrl), { signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw Object.assign(new Error(`Stellar Testnet yanıtı (${response.status})`), { horizonStatus: response.status });
+  if (!response.ok) throw Object.assign(new Error(`Stellar Testnet returned an error (${response.status})`), { horizonStatus: response.status });
   return response.json();
 }
 
@@ -39,7 +39,7 @@ export async function fundTestnetAccount(address) {
     if (error.horizonStatus !== 404) throw error;
   }
   const response = await fetch(`https://friendbot.stellar.org/?addr=${address}`, { signal: AbortSignal.timeout(20000) });
-  if (!response.ok) throw new Error(`Friendbot test hesabını fonlayamadı (${response.status})`);
+  if (!response.ok) throw new Error(`Friendbot could not fund the test account (${response.status})`);
 }
 
 export function matchPayment(invoice, operation, transaction) {

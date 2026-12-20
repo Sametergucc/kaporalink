@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { Keypair } from '@stellar/stellar-sdk';
+
+test('wallet sessions isolate merchant panels and preserve public payment links', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'kaporalink-test-'));
+  const database = join(directory, 'wallets.sqlite');
+  process.env.DB_PATH = database;
+  const { createInvoice, db, setState } = await import('../server/store.mjs');
+  const first = Keypair.random();
+  const second = Keypair.random();
+  const fields = { client: 'Test client', total: 10000000, deposit: 3000000, asset: 'XLM' };
+  const receipt = createInvoice({ ...fields, project: 'First merchant', mode: 'wallet', receiver: first.publicKey(), owner: first.publicKey() });
+  createInvoice({ ...fields, project: 'Second merchant', mode: 'wallet', receiver: second.publicKey(), owner: second.publicKey() });
+  createInvoice({ ...fields, project: 'Operator example', mode: 'demo', receiver: first.publicKey() });
+  setState('seed', '1');
+  db.close();
+
+  const server = spawn(process.execPath, ['server/index.mjs'], {
+    env: { ...process.env, HOST: '127.0.0.1', PORT: '0', DB_PATH: database,
+      ADMIN_TOKEN: '', FYSTACK_API_KEY: '', FYSTACK_API_SECRET: '', COOKIE_SECURE: 'false' },
+    stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
+  });
+  const closed = once(server, 'close');
+  t.after(async () => {
+    server.kill();
+    await closed;
+    await rm(directory, { recursive: true, force: true });
+  });
+  const base = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Test server did not start')), 8000);
+    server.once('error', reject);
+    server.stdout.on('data', chunk => {
+      const url = chunk.toString().match(/KaporaLink (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
+      if (url) { clearTimeout(timeout); resolve(url); }
+    });
+  });
+
+  function request(path, { cookie, body } = {}) {
+    const headers = {};
+    if (cookie) headers.cookie = cookie;
+    if (body) headers['Content-Type'] = 'application/json';
+    return fetch(`${base}/api${path}`, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body) });
+  }
+  async function signIn(key) {
+    const challenge = await request('/wallet/challenge', { body: { address: key.publicKey() } });
+    assert.equal(challenge.status, 200);
+    const challengeCookie = challenge.headers.getSetCookie().at(-1).split(';')[0];
+    const { message } = await challenge.json();
+    const signature = Buffer.from(key.signMessage(message)).toString('base64');
+    if (key === first) {
+      const otherSignature = Buffer.from(second.signMessage(message)).toString('base64');
+      assert.equal((await request('/wallet/verify', { cookie: challengeCookie, body: { signature: otherSignature } })).status, 401);
+    }
+    const options = { cookie: challengeCookie, body: { signature } };
+    const verified = await request('/wallet/verify', options);
+    assert.equal(verified.status, 200);
+    assert.deepEqual(await verified.json(), { address: key.publicKey() });
+    assert.equal((await request('/wallet/verify', options)).status, 401);
+    const session = verified.headers.getSetCookie().at(-1);
+    assert.match(session, /HttpOnly/i);
+    return session.split(';')[0];
+  }
+
+  assert.equal((await request('/wallet/invoices')).status, 401);
+  const firstSession = await signIn(first);
+  const secondSession = await signIn(second);
+  assert.deepEqual((await (await request('/wallet/invoices', { cookie: firstSession })).json()).map(row => row.project), ['First merchant']);
+  assert.deepEqual((await (await request('/wallet/invoices', { cookie: secondSession })).json()).map(row => row.project), ['Second merchant']);
+  assert.deepEqual((await (await request('/invoices')).json()).map(row => row.project), ['Operator example']);
+  const publicInvoice = await (await request(`/pay/${receipt.id}`)).json();
+  assert.equal(publicInvoice.project, 'First merchant');
+  assert.equal('owner' in publicInvoice, false);
+  await request('/wallet/logout', { cookie: firstSession, body: {} });
+  assert.equal((await request('/wallet/invoices', { cookie: firstSession })).status, 401);
+  assert.equal((await request('/wallet/invoices', { cookie: secondSession })).status, 200);
+});

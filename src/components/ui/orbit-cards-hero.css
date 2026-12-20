@@ -1,0 +1,78 @@
+.landing{background:var(--page);min-height:100svh}
+.landing-header{width:min(100% - 80px,1260px);margin:0 auto;min-height:82px;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;border-bottom:1px solid var(--line)}
+.landing-brand{width:max-content}
+.landing-header nav{text-align:center;color:var(--muted);font-size:13px;font-weight:560}
+.landing-header nav a:hover,.landing-footer a:hover{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.landing-enter{justify-self:end;background:var(--panel);color:var(--ink);border-color:var(--line);gap:12px}
+.landing-enter:hover,.landing-outline:hover{background:var(--tint);border-color:var(--green-soft)}
+.landing-hero{padding:46px 24px 0;text-align:center;overflow:hidden}
+.landing-intro{position:relative;z-index:2;margin:auto;max-width:996px;animation:landing-appear .65s ease both}
+.landing-kicker{color:var(--accent);font-size:13px;font-weight:650;margin-bottom:19px}
+.landing-intro h1{font-family:var(--display-font);font-weight:500;font-size:clamp(54px,7.4vw,105px);letter-spacing:-.058em;line-height:.91;color:var(--ink)}
+.landing-intro h1 em{font-weight:450;color:var(--accent)}
+.landing-description{max-width:500px;margin:22px auto 0;color:var(--muted);font-size:16px;line-height:1.65;text-wrap:pretty}
+.landing-actions{display:flex;justify-content:center;gap:10px;margin-top:23px}
+.landing-actions .button{min-height:46px;padding-inline:17px}
+.landing-outline{color:var(--ink);background:var(--page);border-color:var(--line)}
+.payment-orbit{position:relative;isolation:isolate;width:min(100%,1040px);height:425px;margin:5px auto 0;animation:landing-appear .85s ease both}
+.orbit-art{position:absolute;inset:0;margin:auto;max-width:none;width:min(92%,770px);height:100%;object-fit:cover;object-position:50% 62%;mix-blend-mode:multiply;mask-image:radial-gradient(ellipse at 50% 50%,#000 43%,transparent 74%);z-index:-2}
+.orbit-guide{position:absolute;left:13%;right:13%;height:180px;top:124px;border:1px solid #aab39e70;border-radius:50%;transform:rotate(-13deg);z-index:-1;pointer-events:none}
+.orbit-guide::after{content:'';position:absolute;inset:-11px;border:1px solid #aab39e40;border-radius:inherit}
+.orbit-card{position:absolute;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 38px #38322517;text-align:left;min-width:0}
+.orbit-deposit,.orbit-balance{flex-direction:column;align-items:flex-start;width:165px;padding:14px;gap:7px}
+.orbit-deposit{left:8%;top:64px;transform:rotate(-8deg)}
+.orbit-balance{right:8%;top:103px;transform:rotate(8deg)}
+.orbit-icon{display:inline-grid;place-items:center;flex:none;width:37px;height:37px;border-radius:10px;background:var(--tint);color:var(--accent)}
+.orbit-icon-warm{background:#f1e6d3;color:#79552a}
+.orbit-card-label{font-size:12px;font-weight:590;color:var(--muted)}
+.orbit-card strong{font-size:27px;line-height:1;font-weight:660;letter-spacing:-.045em;color:var(--ink)}
+.orbit-card strong small{font-size:11px;letter-spacing:0;margin-left:2px}
+.orbit-status{display:inline-block;padding:4px 7px;border-radius:10px;font-size:10px;font-weight:650;line-height:1.2}
+.orbit-status.received{background:var(--tint);color:var(--accent)}
+.orbit-status.waiting{background:#f8eddd;color:#78512c}
+.orbit-receipt{left:50%;bottom:47px;transform:translateX(-50%) rotate(-4deg);align-items:center;gap:10px;padding:10px 14px;white-space:nowrap}
+.orbit-receipt strong{font-size:13px;letter-spacing:0;display:block;margin:0 0 5px}
+.orbit-receipt small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+.payment-orbit figcaption{position:absolute;bottom:10px;left:0;right:0;font-size:11px;font-weight:570;color:var(--muted)}
+.landing-workflow{max-width:1140px;margin:12px auto 0;padding:50px 0 44px;border-top:1px solid var(--line);scroll-margin-top:20px}
+.workflow-heading{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:27px}
+.workflow-heading h2{font:500 clamp(36px,5vw,57px)/1 var(--display-font);letter-spacing:-.045em}
+.workflow-heading p{max-width:350px;color:var(--muted);font-size:14px;line-height:1.55}
+.workflow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.workflow-steps article{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:19px}
+.workflow-steps h3{font-size:16px;margin:12px 0 6px;font-weight:650;letter-spacing:-.02em}
+.workflow-steps p{color:var(--muted);font-size:13px;line-height:1.55}
+.landing-footer{max-width:1140px;margin:0 auto;border-top:1px solid var(--line);min-height:76px;display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--muted);font-size:12px}
+.landing-footer .brand-wordmark{width:130px}
+.landing-footer a{display:flex;align-items:center;gap:5px;font-weight:650;color:var(--accent)}
+@keyframes landing-appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(max-width:1220px){.landing-workflow,.landing-footer{margin-inline:40px}}
+@media(max-width:740px){
+  .landing-header{width:calc(100% - 32px);min-height:62px;grid-template-columns:1fr auto}
+  .landing-header nav{display:none}
+  .landing-hero{padding:45px 16px 0}
+  .landing-intro h1{font-size:clamp(44px,10.4vw,80px)}
+  .landing-kicker{margin-bottom:16px;font-size:12px}
+  .landing-description{font-size:14px;margin-top:17px;max-width:380px}
+  .landing-actions{margin-top:18px}
+  .payment-orbit{height:320px;margin-top:7px}
+  .orbit-art{object-fit:contain;object-position:center}
+  .orbit-deposit,.orbit-balance{width:118px;padding:10px;gap:5px}
+  .orbit-deposit{left:3%;top:48px;transform:rotate(-6deg)}
+  .orbit-balance{right:3%;top:87px;transform:rotate(6deg)}
+  .orbit-card strong{font-size:23px}
+  .orbit-card .orbit-icon{width:29px;height:29px;border-radius:7px}
+  .orbit-card .orbit-icon svg{width:15px;height:15px}
+  .orbit-receipt{bottom:35px;padding:8px 11px}
+  .orbit-receipt strong{font-size:12px}
+  .orbit-guide{top:99px;left:10%;right:10%;height:132px}
+  .landing-workflow,.landing-footer{margin-inline:16px}
+  .landing-workflow{padding:29px 0 28px}
+  .workflow-heading{display:block;margin-bottom:17px}
+  .workflow-heading p{margin-top:9px}
+  .workflow-steps{grid-template-columns:1fr;gap:8px}
+  .workflow-steps article{padding:14px}
+  .landing-footer{padding-block:12px;flex-wrap:wrap}
+}
+@media(max-width:360px){.landing-actions .button{padding-inline:11px;font-size:12px}.orbit-deposit,.orbit-balance{width:103px}.orbit-deposit{left:1%}.orbit-balance{right:1%}}
+@media(prefers-reduced-motion:reduce){.landing-intro,.payment-orbit{animation:none}}

@@ -1,0 +1,132 @@
+1
+00:00:00,400 --> 00:00:04,133
+Freelancers usually need two payments for one project.
+
+2
+00:00:04,480 --> 00:00:08,742
+A deposit to get started, and the
+rest when the work is delivered.
+
+3
+00:00:09,063 --> 00:00:12,623
+KaporaLink gives them one Stellar payment link for both.
+
+4
+00:00:12,980 --> 00:00:18,410
+The client sees what’s due. The
+freelancer can see what actually arrived.
+
+5
+00:00:18,730 --> 00:00:22,960
+Set your total and deposit, then send the link to your client.
+
+6
+00:00:23,313 --> 00:00:26,427
+They come back to the same page to pay the balance.
+
+7
+00:00:27,188 --> 00:00:32,435
+A freelancer opens their dashboard by signing a message with a
+Stellar Testnet wallet.
+
+8
+00:00:32,772 --> 00:00:35,003
+Signing in doesn’t send a payment.
+
+9
+00:00:35,772 --> 00:00:39,961
+This wallet has one link, for a poster design project.
+
+10
+00:00:40,313 --> 00:00:44,776
+A second wallet opens the same
+dashboard and sees only its own links.
+
+11
+00:00:45,522 --> 00:00:50,073
+Now let’s use the Fystack Sandbox for the hackathon integration.
+
+12
+00:00:50,397 --> 00:00:56,924
+The connection check retrieves the receiving address from Fystack
+and verifies it’s active on Stellar Testnet.
+
+13
+00:00:57,688 --> 00:01:02,745
+In the Sandbox panel, I’ll create a
+link for a brand identity project.
+
+14
+00:01:03,105 --> 00:01:08,770
+I’ll set the total to one XLM, with
+a deposit of zero point three XLM.
+
+15
+00:01:09,105 --> 00:01:13,134
+Fystack Sandbox is selected as the payment destination.
+
+16
+00:01:13,480 --> 00:01:16,462
+I can copy the link and share it with my client.
+
+17
+00:01:17,230 --> 00:01:20,598
+The client can open it without a KaporaLink account.
+
+18
+00:01:20,938 --> 00:01:26,403
+The first amount due is the deposit.
+The final balance is listed below it.
+
+19
+00:01:26,730 --> 00:01:32,184
+The client can use a wallet extension or copy the recipient
+address and the deposit memo.
+
+20
+00:01:32,522 --> 00:01:38,317
+For this recording, a funded test wallet
+sends the two payments on Stellar Testnet.
+
+21
+00:01:39,063 --> 00:01:44,986
+Once the deposit is confirmed, the page adds a receipt and
+advances to the final balance.
+
+22
+00:01:45,313 --> 00:01:49,175
+There’s now zero point seven XLM due on the same link.
+
+23
+00:01:49,522 --> 00:01:54,447
+The balance has a different memo so
+KaporaLink can tell the two payments apart.
+
+24
+00:01:54,772 --> 00:01:59,337
+After the second payment is confirmed,
+the link shows paid in full.
+
+25
+00:01:59,688 --> 00:02:04,018
+Two receipts link to the individual Stellar Testnet transactions.
+
+26
+00:02:04,772 --> 00:02:12,553
+Both transfers reached the address returned by Fystack. Each has
+its own transaction and payment reference.
+
+27
+00:02:12,897 --> 00:02:18,628
+KaporaLink checks the recipient, asset,
+and memo before it credits a payment.
+
+28
+00:02:19,397 --> 00:02:25,284
+Back in the dashboard, the freelancer can see that the project is
+paid and nothing remains due.
+
+29
+00:02:26,022 --> 00:02:30,465
+One link for the client, two
+confirmed payments for the freelancer.

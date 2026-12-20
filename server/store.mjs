@@ -12,7 +12,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS invoices (
     id TEXT PRIMARY KEY, project TEXT NOT NULL, client TEXT NOT NULL,
     total INTEGER NOT NULL, deposit INTEGER NOT NULL, asset TEXT NOT NULL,
-    mode TEXT NOT NULL, receiver TEXT NOT NULL, created TEXT NOT NULL
+    mode TEXT NOT NULL, receiver TEXT NOT NULL, created TEXT NOT NULL, owner TEXT
   );
   CREATE TABLE IF NOT EXISTS payments (
     operation TEXT PRIMARY KEY, invoice TEXT NOT NULL REFERENCES invoices(id),
@@ -20,6 +20,10 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
+if (!db.prepare('PRAGMA table_info(invoices)').all().some(column => column.name === 'owner')) {
+  db.exec('ALTER TABLE invoices ADD COLUMN owner TEXT');
+}
+db.exec('CREATE INDEX IF NOT EXISTS invoices_owner_created ON invoices(owner, created DESC)');
 
 export const units = 10_000_000;
 export function amountUnits(value) {
@@ -38,10 +42,10 @@ export const getState = key => db.prepare('SELECT value FROM state WHERE key = ?
 export const setState = (key, value) => db.prepare('INSERT OR REPLACE INTO state VALUES (?, ?)').run(key, value);
 export const deleteState = key => db.prepare('DELETE FROM state WHERE key = ?').run(key);
 
-export function createInvoice({ project, client, total, deposit, asset, mode, receiver }) {
+export function createInvoice({ project, client, total, deposit, asset, mode, receiver, owner = null }) {
   const id = randomBytes(12).toString('hex');
-  db.prepare('INSERT INTO invoices VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, project, client, total, deposit, asset, mode, receiver, new Date().toISOString());
+  db.prepare('INSERT INTO invoices (id, project, client, total, deposit, asset, mode, receiver, created, owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, project, client, total, deposit, asset, mode, receiver, new Date().toISOString(), owner);
   return getInvoice(id);
 }
 
@@ -60,5 +64,6 @@ export function viewInvoice(invoice) {
   });
   const due = stages.reduce((sum, stage) => sum + stage.due, 0);
   const status = due === 0 ? 'paid' : stages[0].due === 0 ? 'balance' : 'deposit';
-  return { ...invoice, stages, payments, due, status, received: invoice.total - due };
+  const { owner, ...publicInvoice } = invoice;
+  return { ...publicInvoice, stages, payments, due, status, received: invoice.total - due };
 }
